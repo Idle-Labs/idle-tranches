@@ -161,11 +161,15 @@ contract IdleCDOEpochVariant is IdleCDOCreditVault {
   }
 
   /// @notice set flag to mint interest as strategy tokens without moving underlyings
-  /// @dev Programmable borrowers always require minted-interest accounting.
+  /// @dev After a stop with nonzero net interest, change modes only once the next epoch has started.
+  /// Programmable borrowers always require minted interest.
   /// @param _isMinted true to mint interest instead of transferring underlyings
   function setIsInterestMinted(bool _isMinted) external {
     _checkOnlyOwner();
-    _checkNotAllowed(!_isMinted && isProgrammableBorrower);
+    _checkNotAllowed(
+      (!_isMinted && isProgrammableBorrower) ||
+      (_isMinted != isInterestMinted && !isEpochRunning && lastEpochInterest != 0)
+    );
     isInterestMinted = _isMinted;
   }
 
@@ -473,7 +477,7 @@ contract IdleCDOEpochVariant is IdleCDOCreditVault {
       uint256 netInterest = _grossInterest > _totalFees ? _grossInterest - _totalFees : 0;
       lastEpochInterest = netInterest;
       // mint strategyTokens equal to interest and send underlying to strategy to avoid double counting for NAV
-      _strategy.deposit(_mintInterest ? 0 : netInterest);
+      _depositInStrategy(_mintInterest ? 0 : netInterest);
 
       // save last apr, unscaled
       lastEpochApr = _getUnscaledApr(_strategy);

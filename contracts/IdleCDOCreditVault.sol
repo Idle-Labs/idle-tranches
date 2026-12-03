@@ -218,6 +218,12 @@ contract IdleCDOCreditVault is PausableUpgradeable, GuardedLaunchUpgradable, Idl
     _updateSplitRatio(_getAARatio(true));
 
     // direct deposit in the strategy
+    _depositInStrategy(_amount);
+  }
+
+  /// @notice Deposit buffer principal or cash-paid epoch interest in the strategy.
+  /// @param _amount Underlying to deposit.
+  function _depositInStrategy(uint256 _amount) internal {
     IIdleCDOStrategy(strategy).deposit(_amount);
   }
 

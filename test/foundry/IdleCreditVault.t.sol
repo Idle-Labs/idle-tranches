@@ -889,15 +889,15 @@ contract TestIdleCreditVault is TestIdleCDOLossMgmt {
   function testStartEpochRevertsInProgrammableModeWithPendingInstantWithdraws() external {
     idleCDO.depositAA(10_000 * ONE_SCALE);
     _startEpochAndCheckPrices(0);
+    vm.prank(owner);
+    cdoEpoch.setIsInterestMinted(true);
     _stopEpochAndCheckPrices(0, initialProvidedApr / 2, _expectedFundsEndEpoch());
 
     cdoEpoch.requestWithdraw(0, address(AAtranche));
     assertGt(IdleCreditVault(address(strategy)).pendingInstantWithdraws(), 0, 'instant withdraw should be pending');
 
-    vm.startPrank(owner);
-    cdoEpoch.setIsInterestMinted(true);
+    vm.prank(owner);
     cdoEpoch.setIsProgrammableBorrower(true);
-    vm.stopPrank();
 
     vm.warp(cdoEpoch.epochEndDate() + cdoEpoch.bufferPeriod() + 1);
     vm.expectRevert(abi.encodeWithSelector(NotAllowed.selector));
@@ -8486,6 +8486,86 @@ contract CreditVaultManagementFeeAllocationTest is Test {
   /// @notice Minted settlement funds the same fixed receipt in cash and books active interest in strategy tokens.
   function testFixedAprOverrideMintsInterest() public {
     _checkFixedAprOverride(true);
+  }
+
+  /// @notice Switching to cash after a minted stop leaves the funded receipt available to claim.
+  function testMintedToCashAfterEpochStart() public {
+    _checkInterestModeSwitch(true);
+  }
+
+  /// @notice Switching to minted interest after a cash stop rolls the prior cash payment to the borrower.
+  function testCashToMintedAfterEpochStart() public {
+    _checkInterestModeSwitch(false);
+  }
+
+  /// @notice A zero-interest stop leaves no interest to roll over, so either mode is available in the buffer.
+  function testInterestModeSwitchAfterZeroInterestStop() public {
+    vm.prank(manager);
+    strategy.setAprs(0, 0);
+    _start();
+    _stop(0);
+    assertFalse(cdo.isEpochRunning());
+    assertFalse(cdo.defaulted());
+    assertEq(cdo.lastEpochInterest(), 0);
+
+    vm.startPrank(owner);
+    cdo.setIsInterestMinted(true);
+    assertTrue(cdo.isInterestMinted());
+    cdo.setIsInterestMinted(false);
+    assertFalse(cdo.isInterestMinted());
+    vm.stopPrank();
+  }
+
+  /// @notice Check borrower cash, a funded receipt and a new buffer deposit across two settlements.
+  /// @param firstMinted Whether the first epoch's interest is minted.
+  function _checkInterestModeSwitch(bool firstMinted) internal {
+    _deploy(false, 100000, 900 * UNIT, 0);
+    vm.startPrank(owner);
+    cdo.setFeeParams(owner, 0, 0, 0);
+    cdo.setIsInterestMinted(firstMinted);
+    vm.stopPrank();
+    _deposit(bob, true, 100 * UNIT);
+    address aa = cdo.AATranche();
+    vm.prank(bob);
+    uint256 receipt = cdo.requestWithdraw(0, aa);
+    assertEq(receipt, 110 * UNIT);
+    _start();
+    _stop(0);
+
+    uint256 firstCash = firstMinted ? 0 : 90 * UNIT;
+    assertEq(cdo.lastEpochInterest(), 90 * UNIT);
+    assertEq(asset.balanceOf(address(strategy)), receipt + firstCash);
+    vm.startPrank(owner);
+    cdo.setIsInterestMinted(firstMinted);
+    vm.expectRevert(NotAllowed.selector);
+    cdo.setIsInterestMinted(!firstMinted);
+    vm.stopPrank();
+    _deposit(carol, true, 40 * UNIT);
+
+    uint256 beforeStart = asset.balanceOf(borrower);
+    _start();
+    assertEq(asset.balanceOf(borrower) - beforeStart, firstCash + 40 * UNIT);
+    assertEq(asset.balanceOf(address(strategy)), receipt);
+    vm.prank(owner);
+    cdo.setIsInterestMinted(!firstMinted);
+    vm.prank(bob);
+    cdo.claimWithdrawRequest();
+    assertEq(asset.balanceOf(bob), receipt);
+
+    // The second stop uses the new mode, and its payment rolls over on the following start.
+    uint256 nextInterest = cdo.expectedEpochInterest();
+    assertGt(nextInterest, 0);
+    uint256 nextCash = firstMinted ? nextInterest : 0;
+    uint256 beforeStop = asset.balanceOf(borrower);
+    vm.warp(cdo.epochEndDate());
+    vm.prank(manager);
+    cdo.stopEpoch(10e18, 0);
+    assertFalse(cdo.defaulted());
+    assertEq(cdo.lastEpochInterest(), nextInterest);
+    assertEq(beforeStop - asset.balanceOf(borrower), nextCash);
+    _start();
+    assertEq(asset.balanceOf(borrower), beforeStop);
+    assertEq(asset.balanceOf(address(strategy)), 0);
   }
 
   /// @notice Check settlement and the next withdrawal quote in a one-year, fee-free 10% vault.
