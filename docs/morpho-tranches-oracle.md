@@ -1,7 +1,7 @@
 # Morpho tranche oracle (`TranchesChainlinkOracle`)
 
 `contracts/strategies/morpho/TranchesChainlinkOracle.sol` is a Chainlink-style price feed (`IAggregatorV3Minimal`) that
-prices an Idle tranche token in the underlying (loan) token of its CDO using `cdo.virtualPrice(tranche)`. It is meant to
+prices an epoch Credit Vault tranche in the vault's underlying (loan) token using `cdo.virtualPrice(tranche)`. It is meant to
 be the base feed of a `MorphoChainlinkOracleV2`: the adapter alone is not the Morpho market oracle.
 
 ## Discount
@@ -25,6 +25,21 @@ price = virtualPrice * (1e18 - discount) / 1e18
 - **Rounding**: the result is rounded down, so the collateral is never valued above the exact discounted price. For
   example a `virtualPrice` of `1` with a 5% discount returns `0`.
 
+## Credit Vault defaults
+
+Every quote reads the Credit Vault's `defaulted()` flag. Older yield-tranche CDOs,
+such as the Lido stETH CDO, lack this getter and cannot supply a quote through this adapter.
+
+Once a Credit Vault records a borrower default, price reads revert until its current
+strategy reports `defaultRecoveryFinalized() == true`. Pricing then resumes at the
+discounted recovery-adjusted tranche price, including zero for a total loss. A
+defaulted vault with an older strategy that lacks the recovery getter also stops quoting.
+
+During this interval Morpho blocks borrowing, liquidations, and collateral withdrawals
+for positions with debt. Interest continues to accrue. Borrowers can repay and withdraw
+their collateral after full repayment. Suppliers can withdraw available liquidity.
+Adopting the guard for an existing market requires a new adapter, Morpho oracle and market.
+
 ## Immutable configuration
 
 The discount is set once in the constructor and stored as an `immutable` (`discount()`). There is no setter, owner or
@@ -37,10 +52,10 @@ oracle is part of the market parameters, a new Morpho market.
 | --- | --- | --- |
 | `TranchesChainlinkOracle` constructor | `constructor(address _trancheToken)` | `constructor(address _trancheToken, uint256 _discount)` |
 | `DeployMetamorphoVault.deployOracle` | `deployOracle(address collateralToken, IMetaMorphoOracleFactory oracleFactory)` | `deployOracle(address collateralToken, IMetaMorphoOracleFactory oracleFactory, uint256 discount)` |
-| New on the adapter | - | `discount()`, `DISCOUNT_SCALE()`, `error DiscountTooHigh()` |
+| New on the adapter | - | `discount()`, `DISCOUNT_SCALE()`, `error DiscountTooHigh()`, `error DefaultRecoveryPending()` |
 
-Oracles already deployed with the old constructor are not affected and keep returning the undiscounted `virtualPrice`.
-`DeployMetamorphoVault._initializeTrancheMarket` passes `0`, so the market it creates is priced as before.
+Previously deployed adapters keep their original pricing logic.
+`DeployMetamorphoVault._initializeTrancheMarket` passes a zero discount and uses the full tranche price whenever a quote is available.
 
 Deploying a discounted oracle with the script entrypoint (broadcast and verification flags as for the other deployment
 scripts in this repository):
@@ -54,10 +69,11 @@ forge script ./forge-scripts/DeployMetamorphoVault.s.sol \
 
 ## Tests
 
-`TestTranchesChainlinkOracle` in `test/foundry/MetamorphoIdleVault.t.sol` forks mainnet at block `22_525_130`
-using the repository's `mainnet` RPC endpoint (`ETH_RPC_URL`). It exercises the deployed Fasanara USDC and Lido stETH
-CDOs for 6- and 18-decimal pricing and the deployed Morpho factory for deployment-script forwarding and market-oracle
-pricing. Only the exact unit-price, rounding and price-change scenarios mock the CDO's `virtualPrice` return.
+`TestTranchesChainlinkOracle` in `test/foundry/MetamorphoIdleVault.t.sol` forks mainnet at block `26_479_487`
+using the repository's `mainnet` RPC endpoint (`ETH_RPC_URL`). It exercises the FalconX USDC and WETH Credit Vaults
+for 6- and 18-decimal pricing and the deployed Morpho factory for deployment-script forwarding and market-oracle
+pricing. The recovery tests exercise the market oracle with pending, finalized and unavailable
+recovery status, including a finalized price of zero.
 
 Coverage includes zero and 5% discounts, boundary discounts (`0`, `1`, `1e18 - 1`, `1e18`, `1e18 + 1`,
 `type(uint256).max`), floor rounding and freshly compiled runtime size against EIP-170.

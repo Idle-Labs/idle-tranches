@@ -15,6 +15,7 @@ import {IdleCDOCreditVault} from "../../contracts/IdleCDOCreditVault.sol";
 import {IdleCDOEpochVariant} from "../../contracts/IdleCDOEpochVariant.sol";
 import {IdleCDOEpochVariantPrefunded} from "../../contracts/IdleCDOEpochVariantPrefunded.sol";
 import {IdleCreditVaultImpliedPrice} from "../../contracts/IdleCreditVaultImpliedPrice.sol";
+import {TranchesChainlinkOracle} from "../../contracts/strategies/morpho/TranchesChainlinkOracle.sol";
 import {IERC20Detailed} from "../../contracts/interfaces/IERC20Detailed.sol";
 import {IKeyring} from "../../contracts/interfaces/keyring/IKeyring.sol";
 import {KeyringIdleWhitelist} from "../../contracts/KeyringIdleWhitelist.sol";
@@ -4362,10 +4363,13 @@ contract TestIdleCreditVault is TestIdleCDOLossMgmt {
     uint256 activeBasis = activeBalance + activeInterest;
     uint256 savedAA = cdoEpoch.lastNAVAA();
     uint256 savedBB = cdoEpoch.lastNAVBB();
+    TranchesChainlinkOracle oracle = new TranchesChainlinkOracle(address(AAtranche), 5e16);
     uint256 activeBBBasis = activeBalance * savedBB / (savedAA + savedBB);
     activeBBBasis += activeInterest * (FULL_ALLOC - aprSplit) / FULL_ALLOC;
     _stopEpochAndCheckPrices(0, initialProvidedApr, 0);
     _checkDefault();
+    vm.expectRevert(TranchesChainlinkOracle.DefaultRecoveryPending.selector);
+    oracle.latestRoundData();
 
     uint256 recovered = activeBalance / 2;
     deal(defaultUnderlying, manager, recovered, true);
@@ -4378,6 +4382,8 @@ contract TestIdleCreditVault is TestIdleCDOLossMgmt {
     uint256 activeFinalNAV = activeBasis * recoveryPrice / ONE_TRANCHE;
     uint256 expectedBB = activeBBBasis * recoveryPrice / ONE_TRANCHE;
     assertTrue(IdleCreditVault(address(strategy)).defaultRecoveryFinalized(), 'multi-tranche recovery was blocked');
+    (, int256 answer,,,) = oracle.latestRoundData();
+    assertEq(uint256(answer), cdoEpoch.virtualPrice(address(AAtranche)) * 95 / 100, 'oracle missed finalized AA price');
     assertEq(cdoEpoch.lastNAVAA() + cdoEpoch.lastNAVBB(), activeFinalNAV, 'multi-tranche active NAV is not conserved');
     assertApproxEqAbs(cdoEpoch.lastNAVBB(), expectedBB, 5, 'multi-tranche BB recovery is wrong');
     assertApproxEqAbs(cdoEpoch.lastNAVAA(), activeFinalNAV - expectedBB, 5, 'multi-tranche AA recovery is wrong');

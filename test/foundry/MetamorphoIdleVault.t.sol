@@ -8,6 +8,7 @@ import { DeployMetamorphoVault } from "../../forge-scripts/DeployMetamorphoVault
 
 import {IIdleCDOStrategy} from "../../contracts/interfaces/IIdleCDOStrategy.sol";
 import {IIdleCDO} from "../../contracts/interfaces/IIdleCDO.sol";
+import {IIdleCDOEpochVariant} from "../../contracts/strategies/idle/IdleCreditVault.sol";
 import {IdleCDOTranche} from "../../contracts/IdleCDOTranche.sol";
 import {IERC20Detailed} from "../../contracts/interfaces/IERC20Detailed.sol";
 import {IERC4626} from "../../contracts/interfaces/IERC4626.sol";
@@ -54,15 +55,15 @@ contract TestTranchesChainlinkOracle is Test {
   uint256 internal constant SCALE = 1e18;
   uint256 internal constant ONE = 1e6;
   uint256 internal constant EIP170_LIMIT = 24576;
-  uint256 internal constant FORK_BLOCK = 22_525_130;
+  uint256 internal constant FORK_BLOCK = 26_479_487;
 
   IIdleCDO internal oracleCdo;
   address internal trancheToken;
 
-  /// @notice Uses the deployed Fasanara USDC CDO and its AA tranche on the repository's mainnet endpoint.
+  /// @notice Uses the deployed FalconX USDC Credit Vault and its AA tranche.
   function setUp() public {
     vm.createSelectFork("mainnet", FORK_BLOCK);
-    oracleCdo = IIdleCDO(0xf6223C567F21E33e859ED7A045773526E9E3c2D5);
+    oracleCdo = IIdleCDO(0x433D5B175148dA32Ffe1e1A37a939E1b7e79be4d);
     trancheToken = oracleCdo.AATranche();
   }
 
@@ -125,21 +126,20 @@ contract TestTranchesChainlinkOracle is Test {
     assertEq(afterAnswer, 1_045_000);
   }
 
-  /// @notice Zero and 5% discounts preserve the deployed Lido tranche's 18-decimal loan token scaling.
+  /// @notice Zero and 5% discounts preserve the FalconX WETH Credit Vault's 18-decimal scaling.
   function testDiscountWith18DecimalsLoanToken() external {
-    // The Lido CDO is registered in utils/addresses.js.
-    IIdleCDO lidoCdo = IIdleCDO(0x34dCd573C5dE4672C8248cd12A99f875Ca112Ad8);
-    address lidoTranche = lidoCdo.AATranche();
-    uint256 virtualPrice = lidoCdo.virtualPrice(lidoTranche);
+    IIdleCDO wethVault = IIdleCDO(0x804eDB2e28338425c3e8f8CD60672237E286a5b2);
+    address wethTranche = wethVault.AATranche();
+    uint256 virtualPrice = wethVault.virtualPrice(wethTranche);
     assertGt(virtualPrice, 0);
 
-    TranchesChainlinkOracle oracle = new TranchesChainlinkOracle(lidoTranche, 5e16);
+    TranchesChainlinkOracle oracle = new TranchesChainlinkOracle(wethTranche, 5e16);
     (, int256 answer,,,) = oracle.latestRoundData();
-    assertEq(oracle.loanToken(), lidoCdo.token());
+    assertEq(oracle.loanToken(), wethVault.token());
     assertEq(oracle.decimals(), 18);
     assertEq(uint256(answer), virtualPrice * 95 / 100);
 
-    TranchesChainlinkOracle undiscounted = new TranchesChainlinkOracle(lidoTranche, 0);
+    TranchesChainlinkOracle undiscounted = new TranchesChainlinkOracle(wethTranche, 0);
     (, int256 undiscountedAnswer,,,) = undiscounted.latestRoundData();
     assertEq(uint256(undiscountedAnswer), virtualPrice);
   }
@@ -212,6 +212,38 @@ contract TestTranchesChainlinkOracle is Test {
     (, int256 answer,,,) = adapter.latestRoundData();
     assertEq(uint256(answer), expectedPrice);
     assertEq(marketOracle.price(), expectedPrice * 1e18);
+  }
+
+  /// @notice The Morpho wrapper propagates a pending default and resumes discounted pricing at finalization.
+  function testMorphoPriceDuringDefaultRecovery() external {
+    DeployMetamorphoVault deployer = new DeployMetamorphoVault();
+    IMorphoChainlinkOracleV2 marketOracle = deployer.deployOracle(trancheToken, deployer.ORACLE_FACTORY(), 5e16);
+    address strategy = oracleCdo.strategy();
+    bytes memory finalized = abi.encodeWithSignature("defaultRecoveryFinalized()");
+    vm.mockCall(address(oracleCdo), abi.encodeWithSelector(IIdleCDOEpochVariant.defaulted.selector), abi.encode(true));
+    vm.mockCall(strategy, finalized, abi.encode(false));
+    vm.expectRevert(TranchesChainlinkOracle.DefaultRecoveryPending.selector);
+    marketOracle.price();
+
+    vm.mockCall(strategy, finalized, abi.encode(true));
+    _mockVirtualPrice(400_000);
+    assertEq(marketOracle.price(), 380_000 * marketOracle.SCALE_FACTOR());
+    _mockVirtualPrice(0);
+    assertEq(marketOracle.price(), 0);
+  }
+
+  /// @notice An unavailable Credit Vault status getter cannot silently re-enable quotes.
+  function testCreditVaultStatusReadFailureReverts() external {
+    bytes memory status = abi.encodeWithSelector(IIdleCDOEpochVariant.defaulted.selector);
+    vm.mockCallRevert(address(oracleCdo), status, "");
+    TranchesChainlinkOracle oracle = new TranchesChainlinkOracle(trancheToken, 0);
+    vm.expectRevert();
+    oracle.latestRoundData();
+
+    vm.mockCall(address(oracleCdo), status, abi.encode(true));
+    vm.mockCallRevert(oracleCdo.strategy(), abi.encodeWithSignature("defaultRecoveryFinalized()"), "");
+    vm.expectRevert();
+    oracle.latestRoundData();
   }
 
   /// @notice Any valid discount on the deployed tranche agrees with subtracting the rounded-up discount.
