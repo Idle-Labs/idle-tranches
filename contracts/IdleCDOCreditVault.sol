@@ -254,6 +254,7 @@ contract IdleCDOCreditVault is PausableUpgradeable, GuardedLaunchUpgradable, Idl
       if (!skipDefaultCheck) revert Default();
       // Keep a total wipe distinguishable from an uninitialized vault when no BB NAV existed.
       if (nav == 0) _priceAA = 0;
+      else _updateSplitRatio(FULL_ALLOC);
       _emergencyShutdown(true);
     }
     priceAA = _priceAA;

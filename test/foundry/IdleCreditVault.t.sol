@@ -9293,6 +9293,47 @@ contract CreditVaultManagementFeeAllocationTest is Test {
     assertFalse(cdo.allowBBWithdrawRequest());
   }
 
+  /// @notice After a BB wipe the first AA receipt earns the full fixed rate through settlement and claim.
+  function test_firstAAWithdrawalAfterBBWipe() public {
+    vm.prank(owner);
+    cdo.setFeeParams(owner, 0, 0, 0);
+    assertLt(cdo.trancheAPRSplitRatio(), 100000);
+    _start();
+    vm.warp(cdo.epochEndDate());
+    vm.prank(manager);
+    cdo.stopEpochWithDuration(10e18, 0, 365 days, 100 * UNIT);
+    assertEq(cdo.lastNAVBB(), 0);
+    assertEq(cdo.lastNAVAA(), 900 * UNIT);
+    assertEq(cdo.trancheAPRSplitRatio(), 100000);
+
+    // AA can fix its receipt before the owner restores operations.
+    assertTrue(cdo.paused());
+    assertTrue(cdo.allowAAWithdrawRequest());
+    address aa = cdo.AATranche();
+    vm.prank(alice);
+    assertEq(cdo.requestWithdraw(100e18, aa), 110 * UNIT);
+
+    vm.prank(owner);
+    cdo.restoreOperations();
+    _start();
+    assertEq(cdo.expectedEpochInterest(), 80 * UNIT);
+    uint256 cashDue = strategy.pendingWithdraws() + cdo.expectedEpochInterest();
+    assertEq(cashDue, 190 * UNIT);
+    vm.warp(cdo.epochEndDate());
+    vm.prank(borrower);
+    asset.approve(address(cdo), cashDue);
+    uint256 beforePayment = asset.balanceOf(borrower);
+    vm.prank(manager);
+    cdo.stopEpoch(10e18, 0);
+    assertEq(beforePayment - asset.balanceOf(borrower), cashDue);
+    assertEq(cdo.lastNAVAA(), 880 * UNIT);
+
+    uint256 beforeClaim = asset.balanceOf(alice);
+    vm.prank(alice);
+    cdo.claimWithdrawRequest();
+    assertEq(asset.balanceOf(alice) - beforeClaim, 110 * UNIT);
+  }
+
   /// @notice Both mid-epoch tranche deposits receive their prorated yield less their own NAV-based fee.
   /// @param senior Whether to deposit into AA rather than BB.
   /// @param withPerf Whether a 10% performance fee is also enabled.
