@@ -503,6 +503,7 @@ contract IdleCDOEpochVariant is IdleCDOCreditVault {
         disableInstantWithdraw = true;
         epochDuration = 0;
         epochEndDate = 0;
+        managementFee = 0;
       }
 
       emit AccrueInterest(_expectedInterest - _totBorrowed, _totalFees);

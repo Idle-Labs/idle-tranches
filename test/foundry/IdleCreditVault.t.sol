@@ -8971,6 +8971,30 @@ contract CreditVaultManagementFeeAllocationTest is Test {
     assertEq(cdo.unclaimedFees(), 0);
   }
 
+  /// @notice Closing pays the final management fee and preserves the payout for a delayed withdrawal.
+  function test_closeStopsManagementFeeAccrual() public {
+    _deposit(bob, true, 100 * UNIT);
+    _start();
+    _stop(1);
+    assertEq(asset.balanceOf(owner), 11 * UNIT, "final year fee on 1100 principal");
+    assertEq(cdo.managementFee(), 0);
+
+    address tranche = cdo.AATranche();
+    uint256 shares = IERC20(tranche).balanceOf(bob);
+    vm.startPrank(alice);
+    cdo.requestWithdraw(shares, tranche);
+    cdo.claimWithdrawRequest();
+    vm.stopPrank();
+
+    vm.warp(block.timestamp + 90 days);
+    vm.startPrank(bob);
+    cdo.requestWithdraw(shares, tranche);
+    cdo.claimWithdrawRequest();
+    vm.stopPrank();
+    assertEq(asset.balanceOf(bob), asset.balanceOf(alice), "equal shares must receive equal payouts");
+    assertEq(cdo.unclaimedFees(), 0, "fees accrued after close");
+  }
+
   /// @notice Prior unpaid and buffer-booked fees are excluded by the opening snapshot exactly once.
   function test_epochPerformanceFeeCarriedFeesAndOpeningCheckpoint() public {
     _deploy(false, 100000, 1000 * UNIT, 0);
