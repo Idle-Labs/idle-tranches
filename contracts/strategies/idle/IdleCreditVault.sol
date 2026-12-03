@@ -230,6 +230,8 @@ contract IdleCreditVault is
       // Managers cannot change a running epoch's APR; the CDO can still set the next APR during settlement.
       if (msg.sender != _cdo && IIdleCDOEpochVariant(_cdo).isEpochRunning()) revert NotAllowed();
     }
+    // APR-zero receipts must settle their share of realized interest before switching to a fixed rate.
+    if (unscaledApr != 0 && apr0TotalPrincipal != 0) revert NotAllowed();
     uint256 _maxApr = maxApr;
     if (_maxApr != 0 && _apr > _maxApr) revert NotAllowed();
     lastApr = _apr;

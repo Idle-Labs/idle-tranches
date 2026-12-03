@@ -1316,12 +1316,12 @@ contract TestIdleCDOEpochQueue is Test {
     assertEq(underlying.balanceOf(user1) - bal1Pre, underlyingsExpected1, 'user1 balance is wrong after claim');
     assertEq(queue.userWithdrawalsEpochs(user1, epoch), 0, 'user1 userWithdrawalsEpochs is wrong after claim');
 
-    _stopCurrentEpoch();
+    _stopCurrentEpochWithApr(1e18);
 
     // start epoch #3
     vm.prank(manager);
     cdoEpoch.startEpoch();
-    _stopCurrentEpoch();
+    _stopCurrentEpochWithApr(1e18);
 
     // check that user2 can claim in the next epoch too for epoch #2 claims
     uint256 bal2Pre = underlying.balanceOf(user2);

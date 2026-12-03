@@ -1298,7 +1298,7 @@ contract TestIdleCreditVault is TestIdleCDOLossMgmt {
     vm.warp(cdoEpoch.epochEndDate());
 
     vm.prank(manager);
-    cdoEpoch.stopEpoch(0, lowGrossInterest);
+    cdoEpoch.stopEpoch(initialProvidedApr, lowGrossInterest);
 
     uint256 accruedManagementFee = _calcManagementFee(amount, managementFeeRate, 365 days);
     uint256 carriedFee = accruedManagementFee - lowGrossInterest;
@@ -1327,14 +1327,16 @@ contract TestIdleCreditVault is TestIdleCDOLossMgmt {
     deal(defaultUnderlying, borrower, lowGrossInterest);
     vm.warp(cdoEpoch.epochEndDate());
     vm.prank(manager);
-    cdoEpoch.stopEpoch(0, lowGrossInterest);
+    cdoEpoch.stopEpoch(initialProvidedApr, lowGrossInterest);
 
     uint256 carriedFee = cdoEpoch.unclaimedFees();
     assertGt(carriedFee, 0, 'test requires a carried fee');
     _setManagementFee(0);
 
-    vm.prank(manager);
+    vm.startPrank(manager);
+    IdleCreditVault(address(strategy)).setAprs(0, 0);
     cdoEpoch.startEpoch();
+    vm.stopPrank();
     uint256 grossPrincipal = strategyToken.balanceOf(address(cdoEpoch));
     assertEq(grossPrincipal, cdoEpoch.getContractValue() + carriedFee, 'gross principal should include fee backing');
     assertEq(cdoEpoch.expectedEpochInterest(), 0, 'second epoch should have zero interest');
@@ -2877,7 +2879,7 @@ contract TestIdleCreditVault is TestIdleCDOLossMgmt {
     vm.warp(cdoEpoch.epochEndDate() + 1);
     vm.prank(manager);
     uint256 interest = 100 * ONE_SCALE;
-    cdoEpoch.stopEpoch(0, interest);
+    cdoEpoch.stopEpoch(initialProvidedApr, interest);
 
     assertEq(IERC20Detailed(address(strategy)).balanceOf(address(cdoEpoch)) - strategyTokensBalPre, interest, 'strategy token bal of cdo did not increase');
 
@@ -2979,10 +2981,13 @@ contract TestIdleCreditVault is TestIdleCDOLossMgmt {
     // skip to end date
     vm.warp(cdoEpoch.epochEndDate() + 1);
 
-    // cannot stop epoch with interest AND apr > 0
+    // An override cannot change the quoted rate, including a change to zero.
     vm.expectRevert(abi.encodeWithSelector(NotAllowed.selector));
     vm.prank(manager);
-    cdoEpoch.stopEpoch(initialApr, ONE_SCALE);
+    cdoEpoch.stopEpoch(initialProvidedApr / 2, ONE_SCALE);
+    vm.expectRevert(abi.encodeWithSelector(NotAllowed.selector));
+    vm.prank(manager);
+    cdoEpoch.stopEpoch(0, ONE_SCALE);
 
     // stop epoch normally
     _stopEpochAndCheckPrices(0, initialProvidedApr, _expectedFundsEndEpoch());
@@ -3000,16 +3005,16 @@ contract TestIdleCreditVault is TestIdleCDOLossMgmt {
     vm.warp(cdoEpoch.epochEndDate() + 1);
     vm.expectRevert(abi.encodeWithSelector(NotAllowed.selector));
     vm.prank(manager);
-    cdoEpoch.stopEpoch(0, pendingWithdrawFee - 1);
+    cdoEpoch.stopEpoch(initialProvidedApr, pendingWithdrawFee - 1);
 
-    // end epoch with 100 underlyings as intrerest + pendingWithdrawFee
+    // Fund the fixed receipt separately from 100 underlying of active interest and booked receipt fees.
     uint256 interest = ONE_SCALE * 100;
     deal(defaultUnderlying, borrower, interest + pendingWithdraw + pendingWithdrawFee);
     vm.prank(manager);
-    cdoEpoch.stopEpoch(0, interest + pendingWithdrawFee);
+    cdoEpoch.stopEpoch(initialProvidedApr, interest + pendingWithdrawFee);
 
     assertEq(cdoEpoch.lastEpochInterest(), 90 * ONE_SCALE, 'lastEpochInterest is wrong');
-    assertEq(_strategy.getApr(), 0, 'apr is wrong');
+    assertEq(_strategy.getApr(), _scaleAprWithBuffer(initialProvidedApr), 'scaled APR changed');
     assertEq(cdoEpoch.pendingWithdrawFees(), 0, 'pendingWithdrawFees must be 0');
   }
 
@@ -3643,39 +3648,38 @@ contract TestIdleCreditVault is TestIdleCDOLossMgmt {
     assertApproxEqAbs(balAfter - balBefore, principal, 1, "apr0 close pool claim should be principal only");
   }
 
-  function testApr0InvariantRevertsIfAprChangesAfterApr0Request() external {
-    // Scenario: APR0 request is created, then APR is changed before settlement.
-    // Expectation: stopEpoch reverts to enforce APR0 lifecycle invariant.
-    _setFeeParams(TL_MULTISIG, 0, FULL_ALLOC, cdoEpoch.managementFee());
-    vm.prank(owner);
-    cdoEpoch.setIsAYSActive(false);
+  /// @notice Both APR setters preserve open APR-zero receipts until a normal stop can apply the next rate.
+  function testApr0ReceiptsSettleBeforeSwitchToFixedApr() external {
+    IdleCreditVault cv = IdleCreditVault(address(strategy));
+    uint256 duration = cdoEpoch.epochDuration();
+    uint256 buffer = cdoEpoch.bufferPeriod();
+    vm.prank(manager);
+    cv.setAprs(0, 0);
+    uint256 shares = idleCDO.depositAA(10_000 * ONE_SCALE);
+    uint256 receipt = cdoEpoch.requestWithdraw(shares / 2, address(AAtranche));
+    assertGt(receipt, 0);
+    assertEq(cv.apr0TotalPrincipal(), receipt);
 
-    uint256 amount = 10000 * ONE_SCALE;
-    idleCDO.depositAA(amount);
-    _transferBurnedTrancheTokens(address(this), true);
+    vm.startPrank(manager);
+    vm.expectRevert(NotAllowed.selector);
+    cv.setAprs(initialProvidedApr, initialProvidedApr);
+    vm.expectRevert(NotAllowed.selector);
+    cv.setAprsWithBuffer(initialProvidedApr, duration, buffer);
+    cv.setAprsWithBuffer(0, duration, buffer);
+    vm.stopPrank();
+    assertEq(cv.unscaledApr(), 0);
+    assertEq(cv.getApr(), 0);
 
     _startEpochAndCheckPrices(0);
-
-    vm.warp(cdoEpoch.epochEndDate() + 1);
-    uint256 expectedInterest = cdoEpoch.expectedEpochInterest();
-    deal(defaultUnderlying, borrower, expectedInterest);
+    vm.warp(cdoEpoch.epochEndDate());
     vm.prank(manager);
-    cdoEpoch.stopEpoch(0, 0);
-
-    _forceLastEpochAprToZero();
-
-    cdoEpoch.requestWithdraw(IERC20(AAtranche).balanceOf(address(this)) / 2, address(AAtranche));
-
-    // The buffer still permits APR edits; APR0 settlement must reject an incompatible change.
-    vm.prank(manager);
-    IdleCreditVault(address(strategy)).setAprs(1e18, 1e18);
-
-    _startEpochAndCheckPrices(1);
-
-    vm.warp(cdoEpoch.epochEndDate() + 1);
-    vm.prank(manager);
-    vm.expectRevert(abi.encodeWithSelector(NotAllowed.selector));
-    cdoEpoch.stopEpoch(0, 0);
+    cdoEpoch.stopEpoch(initialProvidedApr, 0);
+    assertFalse(cdoEpoch.defaulted());
+    assertEq(cv.apr0TotalPrincipal(), 0);
+    assertEq(cv.unscaledApr(), initialProvidedApr);
+    uint256 balanceBefore = underlying.balanceOf(address(this));
+    cdoEpoch.claimWithdrawRequest();
+    assertEq(underlying.balanceOf(address(this)) - balanceBefore, receipt);
   }
 
   function testApr0WithdrawRollsAcrossEpochsNoDoubleAccrual() external {
@@ -6434,7 +6438,7 @@ contract TestIdleCreditVault is TestIdleCDOLossMgmt {
     vm.warp(cdoEpoch.epochEndDate());
     vm.prank(manager);
     vm.expectRevert(abi.encodeWithSelector(NotAllowed.selector));
-    cdoEpoch.stopEpochWithDuration(0, interest, duration, ONE_SCALE);
+    cdoEpoch.stopEpochWithDuration(initialProvidedApr, interest, duration, ONE_SCALE);
     assertTrue(cdoEpoch.isEpochRunning(), 'rejected stop changed epoch state');
     assertEq(cdoEpoch.expectedEpochInterest(), expectedInterest, 'rejected stop changed interest');
   }
@@ -6603,7 +6607,7 @@ contract TestIdleCreditVault is TestIdleCDOLossMgmt {
 
     vm.warp(cdoEpoch.epochEndDate() + 1);
     vm.prank(manager);
-    cdoEpoch.stopEpoch(0, 100 * ONE_SCALE);
+    cdoEpoch.stopEpoch(initialProvidedApr, 100 * ONE_SCALE);
 
     assertGt(cdoEpoch.lastNAVAA(), 10_000 * ONE_SCALE, 'AA did not receive minted interest');
     assertEq(cdoEpoch.lastNAVBB(), 0, 'minted interest revived wiped BB');
@@ -6942,7 +6946,7 @@ contract TestIdleCreditVault is TestIdleCDOLossMgmt {
     deal(defaultUnderlying, borrower, lowGrossInterest);
     vm.warp(cdoEpoch.epochEndDate());
     vm.prank(manager);
-    cdoEpoch.stopEpoch(0, lowGrossInterest);
+    cdoEpoch.stopEpoch(initialProvidedApr, lowGrossInterest);
 
     uint256 carriedFee = cdoEpoch.unclaimedFees();
     assertGt(carriedFee, 0, 'test requires a carried fee');
@@ -8204,10 +8208,8 @@ contract TestIdleCreditVault is TestIdleCDOLossMgmt {
     _startWriteOffFeeEpoch(false, false);
     vm.warp(cdoEpoch.epochEndDate());
     vm.prank(manager);
-    cdoEpoch.stopEpoch(0, 2);
+    cdoEpoch.stopEpoch(initialProvidedApr, 2);
     assertGt(cdoEpoch.unclaimedFees(), 0, 'fee reserve did not carry');
-    vm.prank(manager);
-    IdleCreditVault(address(strategy)).setAprs(initialProvidedApr, initialProvidedApr);
     vm.prank(manager);
     cdoEpoch.startEpoch();
     uint256 expectedBefore = cdoEpoch.expectedEpochInterest();
@@ -8476,6 +8478,64 @@ contract CreditVaultManagementFeeAllocationTest is Test {
     vm.stopPrank();
   }
 
+  /// @notice Cash settlement funds the fixed receipt and the manager's chosen active interest.
+  function testFixedAprOverridePaysCash() public {
+    _checkFixedAprOverride(false);
+  }
+
+  /// @notice Minted settlement funds the same fixed receipt in cash and books active interest in strategy tokens.
+  function testFixedAprOverrideMintsInterest() public {
+    _checkFixedAprOverride(true);
+  }
+
+  /// @notice Check settlement and the next withdrawal quote in a one-year, fee-free 10% vault.
+  /// @param minted Whether active interest is minted in strategy tokens.
+  function _checkFixedAprOverride(bool minted) internal {
+    _deploy(false, 100000, 900 * UNIT, 0);
+    vm.startPrank(owner);
+    cdo.setFeeParams(owner, 0, 0, 0);
+    cdo.setIsInterestMinted(minted);
+    vm.stopPrank();
+    vm.prank(manager);
+    cdo.setInstantWithdrawParams(1 days, 2e18, false);
+    _deposit(bob, true, 100 * UNIT);
+    address aa = cdo.AATranche();
+    vm.prank(bob);
+    assertEq(cdo.requestWithdraw(0, aa), 110 * UNIT);
+
+    _start();
+    vm.warp(cdo.epochEndDate());
+    vm.prank(borrower);
+    asset.approve(address(cdo), type(uint256).max);
+    uint256 cashBefore = asset.balanceOf(borrower);
+    vm.prank(manager);
+    cdo.stopEpochWithDuration(10e18, 70 * UNIT, 365 days, 0);
+
+    assertEq(cashBefore - asset.balanceOf(borrower), (minted ? 110 : 180) * UNIT);
+    assertEq(cdo.lastEpochInterest(), 70 * UNIT);
+    assertEq(cdo.lastNAVAA(), 970 * UNIT);
+    assertEq(strategy.unscaledApr(), 10e18);
+    vm.prank(bob);
+    cdo.claimWithdrawRequest();
+    assertEq(asset.balanceOf(bob), 110 * UNIT);
+
+    vm.prank(alice);
+    uint256 receipt = cdo.requestWithdraw(100e18, aa);
+    assertGt(receipt, 0);
+    assertEq(strategy.pendingWithdraws(), receipt);
+    assertEq(strategy.pendingInstantWithdraws(), 0);
+    assertEq(strategy.apr0TotalPrincipal(), 0);
+
+    // A separate, deliberate cut in the buffer still grants an instant exit.
+    vm.prank(manager);
+    strategy.setAprsWithBuffer(5e18, 365 days, 0);
+    vm.prank(alice);
+    uint256 instantReceipt = cdo.requestWithdraw(100e18, aa);
+    assertGt(instantReceipt, 0);
+    assertEq(strategy.pendingInstantWithdraws(), instantReceipt);
+    assertEq(strategy.pendingWithdraws(), receipt);
+  }
+
   /// @notice Start a fully configured fixed-rate epoch.
   function _start() internal {
     vm.prank(manager);
@@ -8489,7 +8549,7 @@ contract CreditVaultManagementFeeAllocationTest is Test {
     vm.prank(borrower);
     asset.approve(address(cdo), type(uint256).max);
     vm.prank(manager);
-    cdo.stopEpoch(overrideInterest == 0 ? 10e18 : 0, overrideInterest);
+    cdo.stopEpoch(overrideInterest == 1 ? 0 : 10e18, overrideInterest);
   }
 
   /// @notice Cash and minted-interest launches waive pre-launch and first-epoch fees without a later catch-up.
@@ -9305,7 +9365,7 @@ contract CreditVaultManagementFeeAllocationTest is Test {
     asset.approve(address(cdo), 2);
     vm.prank(manager);
     vm.expectRevert(IdleCDOCreditVault.Default.selector);
-    cdo.stopEpoch(0, 2);
+    cdo.stopEpoch(10e18, 2);
     assertEq(cdo.lastNAVAA(), 900 * UNIT);
     assertEq(cdo.lastNAVBB(), 100 * UNIT);
     assertEq(cdo.pendingManagementFees(), 0);
@@ -9314,7 +9374,7 @@ contract CreditVaultManagementFeeAllocationTest is Test {
     vm.prank(owner);
     cdo.emergencyShutdown();
     vm.prank(manager);
-    cdo.stopEpoch(0, 2);
+    cdo.stopEpoch(10e18, 2);
     assertEq(cdo.lastNAVAA(), 2);
     assertEq(cdo.lastNAVBB(), 0);
     assertFalse(cdo.isEpochRunning());

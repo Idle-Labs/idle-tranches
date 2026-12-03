@@ -315,10 +315,8 @@ contract IdleCDOEpochVariant is IdleCDOCreditVault {
   /// @notice Stop epoch, accrue interest to the vault and get funds to fullfill normal
   /// (ie non-instant) withdraw requests from the prev epoch.
   /// @param _newApr New apr to set for the next epoch
-  /// @param _interest Interest gained in the epoch. This will overwrite the expected interest
-  /// must be 0 if there is no need to overwrite the expected interest and if > 0 then it should
-  /// be greater than the pending withdraw fees and newApr must be 0. If `_interest` is 1 then
-  /// it is interpreted as a special case where we request everything back from the borrower.
+  /// @param _interest Use 0 for expected interest or 1 to recall all funds. An explicit amount (> 1)
+  /// replaces expected interest, must cover pending withdrawal fees and requires the current unscaled APR.
   /// Programmable borrowers only support `_interest` values `0` and `1`.
   /// @dev Only owner or manager can call this function. Borrower MUST approve this contract
   function stopEpoch(uint256 _newApr, uint256 _interest) public {
@@ -345,9 +343,8 @@ contract IdleCDOEpochVariant is IdleCDOCreditVault {
       // Check that there are no pending instant withdraws, ie `getInstantWithdrawFunds` was called
       // before closing the epoch
       _pendingInstant() != 0 ||
-      // Check that overridden interest, if passed (ie > 1), is greater than pending withdraw fees and the apr is 0 
-      // otherwise withdrawal requests may not be fullfilled as they consider also the interest gained in the next epoch 
-      (_interest > 1 && (_interest < _pendingWithdrawFees || _newApr != 0))
+      // An override covers booked receipt fees and preserves the quoted APR for the next buffer.
+      (_interest > 1 && (_interest < _pendingWithdrawFees || _newApr != _getUnscaledApr(_strategy)))
     );
 
     uint256 _totBorrowed = _beforeStopEpoch(_isRequestingAllFunds);
