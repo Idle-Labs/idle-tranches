@@ -3064,7 +3064,9 @@ contract TestIdleCreditVault is TestIdleCDOLossMgmt {
     _checkDefault();
     uint256 accruedFees = cdoEpoch.unclaimedFees();
     assertGt(accruedFees, 0, 'default should checkpoint elapsed management fees');
-    uint256 fullRecovery = cdoEpoch.getContractValue() + accruedFees + cdoEpoch.expectedEpochInterest();
+    uint256 feeReceiverPre = underlying.balanceOf(idleCDO.feeReceiver());
+    uint256 netBasis = cdoEpoch.getContractValue() + cdoEpoch.expectedEpochInterest();
+    uint256 fullRecovery = netBasis + accruedFees;
     deal(defaultUnderlying, manager, fullRecovery);
     vm.startPrank(manager);
     underlying.approve(address(strategy), fullRecovery);
@@ -3073,7 +3075,83 @@ contract TestIdleCreditVault is TestIdleCDOLossMgmt {
 
     assertEq(cdoEpoch.managementFee(), 0, 'management fee rate should be cleared');
     assertEq(cdoEpoch.unclaimedFees(), 0, 'accrued management fees should be waived');
-    assertEq(IdleCreditVault(address(strategy)).defaultRecoveryPrice(), ONE_TRANCHE, 'fees reduced recovery basis');
+    assertEq(underlying.balanceOf(idleCDO.feeReceiver()), feeReceiverPre, 'feeReceiver should not be paid on default');
+    assertApproxEqAbs(cdoEpoch.getContractValue(), fullRecovery, 1, 'active holders should receive full recovery');
+    assertEq(
+      IdleCreditVault(address(strategy)).defaultRecoveryPrice(),
+      fullRecovery * 1e18 / netBasis,
+      'recovery price should use net-of-fee active basis'
+    );
+  }
+
+  /// @notice Equal net claims recover equal amounts when the active and receipt management-fee
+  /// periods coincide and the performance fee is zero.
+  function testFinalizeDefaultTreatsActiveAndReceiptManagementFeesEqually() external {
+    uint256 amount = 1_000_000 * ONE_SCALE;
+    address activeUser = address(0xA11CE);
+    address receiptUser = address(0xB0B);
+
+    // Zero buffer removes the intentional buffer-interest difference between active and receipt claims
+    // so both lenders have identical pre-fee claims and must recover identically under management fees.
+    uint256 duration = cdoEpoch.epochDuration();
+    vm.prank(owner);
+    cdoEpoch.setEpochParams(duration, 0);
+    _setFeeParams(cdoEpoch.feeReceiver(), 0, cdoEpoch.feeSplit(), 2_000); // 2% / yr mgmt fee
+
+    deal(defaultUnderlying, activeUser, amount);
+    deal(defaultUnderlying, receiptUser, amount);
+
+    vm.startPrank(activeUser);
+    underlying.approve(address(idleCDO), amount);
+    idleCDO.depositAA(amount);
+    vm.stopPrank();
+
+    vm.startPrank(receiptUser);
+    underlying.approve(address(idleCDO), amount);
+    idleCDO.depositAA(amount);
+    vm.stopPrank();
+
+    // Receipt user requests full withdrawal before epoch start (paying upfront management fee
+    // for epochDuration).
+    vm.prank(receiptUser);
+    cdoEpoch.requestWithdraw(0, address(AAtranche));
+
+    // Start epoch immediately and default at exact epochEndDate (accruing active holder's
+    // management fee for the exact same epochDuration paid upfront by the receipt holder).
+    vm.prank(manager);
+    cdoEpoch.startEpoch();
+    deal(defaultUnderlying, borrower, 0);
+    vm.warp(cdoEpoch.epochEndDate());
+    vm.prank(manager);
+    cdoEpoch.stopEpoch(initialProvidedApr, 0);
+    _checkDefault();
+
+    uint256 recovered = amount; // 50% principal recovery
+    uint256 feeReceiverPre = underlying.balanceOf(idleCDO.feeReceiver());
+    deal(defaultUnderlying, manager, recovered);
+    vm.startPrank(manager);
+    underlying.approve(address(strategy), recovered);
+    cdoEpoch.finalizeDefault(recovered, manager);
+    vm.stopPrank();
+
+    // Receipt user claims defaulted receipt.
+    uint256 receiptBalPre = underlying.balanceOf(receiptUser);
+    vm.prank(receiptUser);
+    cdoEpoch.claimWithdrawRequest();
+    uint256 receiptRecovered = underlying.balanceOf(receiptUser) - receiptBalPre;
+
+    // Active user requests and claims post-default withdrawal.
+    uint256 activeBalPre = underlying.balanceOf(activeUser);
+    vm.startPrank(activeUser);
+    cdoEpoch.requestWithdraw(0, address(AAtranche));
+    cdoEpoch.claimWithdrawRequest();
+    vm.stopPrank();
+    uint256 activeRecovered = underlying.balanceOf(activeUser) - activeBalPre;
+
+    assertEq(underlying.balanceOf(idleCDO.feeReceiver()), feeReceiverPre, 'feeReceiver should get nothing');
+    // Both lenders deposited identical amounts and held through the same period, so they recover equally.
+    assertApproxEqAbs(activeRecovered, receiptRecovered, 2, 'active and receipt holders should recover equally');
+    assertApproxEqAbs(activeRecovered + receiptRecovered, recovered, 4, 'lenders should receive full recovery');
   }
 
   function _checkDefault() internal view {

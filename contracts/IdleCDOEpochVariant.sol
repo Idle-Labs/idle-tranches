@@ -188,9 +188,10 @@ contract IdleCDOEpochVariant is IdleCDOCreditVault {
   /// directly to the strategy recovery reserve so they do not inflate CDO NAV before finalization.
   /// Finalization is one-time and cannot be topped up through this recovery path. Any raw underlying
   /// held by the CDO is treated as a donation and sent to `feeReceiver` before recovery is calculated.
-  /// Recovery uses one aggregate multiplier and does not preserve AA seniority. Before applying
-  /// that multiplier, active gross backing is split by saved NAV and active default interest uses
-  /// the configured AA/BB APR split, matching the tranche-specific interest in fixed-APR receipts.
+  /// One recovery price applies to the net claims of both active tranches and all receipts participating
+  /// in the default. Active backing excludes booked unpaid fees and is split by saved tranche NAV.
+  /// Net default-epoch interest follows the configured AA/BB APR split. Normal receipts retain their
+  /// request-time fee deductions and include any net APR-zero interest allocated to them.
   /// A zero or subprecision aggregate recovery finalizes at price zero so tranche prices expose the
   /// full loss and pending receipts can be cleared without a payout.
   /// @param _recoveredAmount amount of underlying recovered for active LPs and defaulted receipts

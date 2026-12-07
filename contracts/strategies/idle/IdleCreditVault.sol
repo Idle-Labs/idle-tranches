@@ -667,6 +667,8 @@ contract IdleCreditVault is
   /// @dev Called by the CDO. `_recoverySource` must approve this strategy for `_recoveredAmount`.
   /// `_recoveredAmount` is the exact external recovery to pull; already-held strategy funds
   /// are added separately because they should not be pulled from `_recoverySource` again.
+  /// The recovery price is the reserve divided by the sum of active and participating receipt net claims,
+  /// scaled by `RECOVERY_FULL`. Fee timing and interest allocation can give lenders different net claims.
   /// A zero or subprecision aggregate recovery finalizes at price zero. Active tranche prices are
   /// then zero and pending receipts can be cleared without a payout; any positive reserve too small
   /// to represent at `RECOVERY_FULL` precision remains isolated as recovery dust.
@@ -681,12 +683,8 @@ contract IdleCreditVault is
     if (defaultRecoveryFinalized || !cdo.defaulted()) revert NotAllowed();
     if (_recoveredAmount != 0 && _recoverySource == address(0)) revert NotAllowed();
 
-    // Active holders are still represented by strategy tokens owned by the CDO. Add the
-    // default-epoch net interest so they use the same claim basis as pending redeemers.
-    // Split gross backing by saved NAV and default interest by the configured APR split.
-    // The CDO strategy-token balance is its gross active value before `unclaimedFees`.
-    // Using it directly restores those waived unpaid fees to active recovery basis.
-    uint256 activeBalance = balanceOf(idleCDO);
+    // getContractValue excludes unclaimedFees before the CDO clears them at finalization.
+    uint256 activeBalance = cdo.getContractValue();
     uint256 activeInterest = _defaultActiveInterestBasis(cdo);
     uint256 activeBasis = activeBalance + activeInterest;
     defaultBBNav = _defaultBBBasis(cdo, activeBalance, activeInterest);
@@ -713,6 +711,8 @@ contract IdleCreditVault is
     // _forceUpdateAccounting so tranche prices/virtualPrice expose the crystallized loss.
     uint256 activeFinalNAV = (activeBasis * recoveryPrice) / RECOVERY_FULL;
     defaultBBNav = defaultBBNav * recoveryPrice / RECOVERY_FULL;
+    // Rebalance against the CDO's gross strategy-token balance so post-finalization NAV matches activeFinalNAV.
+    activeBalance = balanceOf(idleCDO);
     if (activeBalance > activeFinalNAV) {
       _burn(idleCDO, activeBalance - activeFinalNAV);
     } else if (activeFinalNAV > activeBalance) {
@@ -744,16 +744,15 @@ contract IdleCreditVault is
     uint256 expectedInterest = _cdo.expectedEpochInterest();
     uint256 pendingFees = _cdo.pendingWithdrawFees();
     if (expectedInterest <= pendingFees) return activeInterest;
-    // Pending redeemers already include their net interest in pendingWithdraws; active LPs need
-    // the same borrower-owed interest basis, net of performance fees, before applying recovery.
+    // pendingWithdraws already includes receipt interest. Deduct the performance fee from active interest.
     activeInterest = expectedInterest - pendingFees;
     activeInterest -= activeInterest * _cdo.fee() / FULL_ALLOC;
   }
 
   /// @notice Calculate BB's active claim basis before applying the default recovery multiplier.
-  /// @dev Gross active backing is split by saved NAV, while interest follows the configured APR split.
+  /// @dev Net active backing is split by saved NAV, while interest follows the configured APR split.
   /// @param _cdo epoch CDO interface
-  /// @param _activeBalance gross active strategy-token backing
+  /// @param _activeBalance net active strategy-token backing (excluding accrued unpaid fees)
   /// @param _activeInterest net active default-epoch interest
   /// @return bbBasis BB's active claim basis before recovery
   function _defaultBBBasis(IIdleCDOEpochVariant _cdo, uint256 _activeBalance, uint256 _activeInterest) internal view returns (uint256 bbBasis) {

@@ -2199,7 +2199,7 @@ contract ProgrammableBorrowerManagementFeeTest is Test {
     _assertBacking();
   }
 
-  /// @notice Default recovery keeps the existing net receipt basis and waives active accrued fees.
+  /// @notice The active position and pending receipt each have a net claim of 495 at this default.
   function test_defaultRecoveryAfterFailedFeeSettlement() external {
     _start(500e18);
     vault.applyLoss(600e18);
@@ -2217,10 +2217,10 @@ contract ProgrammableBorrowerManagementFeeTest is Test {
     asset.approve(address(strategy), 400e18);
     vm.prank(manager);
     cdo.finalizeDefault(400e18, address(this));
-    uint256 recoveryPrice = 400e18 * uint256(1e18) / 995e18;
+    uint256 recoveryPrice = 400e18 * uint256(1e18) / 990e18;
     assertEq(cdo.unclaimedFees(), 0);
     assertEq(cdo.managementFee(), 0);
-    assertEq(cdo.getContractValue(), 500 * recoveryPrice);
+    assertEq(cdo.getContractValue(), 495 * recoveryPrice);
     vm.prank(lender);
     cdo.claimWithdrawRequest();
     assertEq(asset.balanceOf(lender), 495 * recoveryPrice);
