@@ -91,6 +91,7 @@ contract ProgrammableBorrower is Initializable, OwnableUpgradeable, ReentrancyGu
   event EpochAccountingStarted(uint256 startAssets);
   event EpochAccountingStopped();
   event BorrowerInterestSettled(uint256 amount);
+  event BorrowerDebtWrittenOff(uint256 principalLoss, uint256 interestLoss);
   event AuthorizedExecutorSet(address indexed executor, bool allowed);
 
   /// @custom:oz-upgrades-unsafe-allow constructor
@@ -193,6 +194,27 @@ contract ProgrammableBorrower is Initializable, OwnableUpgradeable, ReentrancyGu
     _accrueBorrowerInterest();
     borrowerApr = _apr;
     emit BorrowerAprSet(_apr);
+  }
+
+  /// @notice Write off uncollectible drawn principal and/or settled interest debt between epochs.
+  /// @dev Owner or manager. Must be called while epoch accounting is inactive (e.g. right after
+  /// `stopEpochWithDuration` records the corresponding pool loss). Checkpoints borrower interest first
+  /// so future accrual applies only to the remaining `borrowerPrincipal`, and clears any buffer-accrued
+  /// interest dust when both principal and settled debt are fully written off.
+  /// @param _principalLoss Drawn principal to write off, in underlying units.
+  /// @param _interestLoss Settled interest debt to write off, in underlying units.
+  function writeOffBorrowerDebt(uint256 _principalLoss, uint256 _interestLoss) external nonReentrant {
+    _checkOnlyOwnerOrManager();
+    if (epochAccountingActive) revert NotAllowed();
+    if (_principalLoss == 0 && _interestLoss == 0) revert InvalidAmount();
+    _accrueBorrowerInterest();
+    if (_principalLoss > borrowerPrincipal || _interestLoss > borrowerInterestDebt) revert InvalidAmount();
+    borrowerPrincipal -= _principalLoss;
+    borrowerInterestDebt -= _interestLoss;
+    if (borrowerPrincipal == 0 && borrowerInterestDebt == 0) {
+      borrowerInterestAccrued = 0;
+    }
+    emit BorrowerDebtWrittenOff(_principalLoss, _interestLoss);
   }
 
   /// @notice Hook called by IdleCDOEpochVariant when a new epoch starts.

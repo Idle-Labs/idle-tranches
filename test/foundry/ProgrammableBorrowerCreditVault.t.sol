@@ -1651,6 +1651,8 @@ contract ProgrammableBorrowerManagementFeeTest is Test {
   IdleCDOTranche internal aa;
   IdleCreditVaultImpliedPrice internal priceHelper;
 
+  event BorrowerDebtWrittenOff(uint256 principalLoss, uint256 interestLoss);
+
   /// @notice Deploy the production contracts behind proxies with a 1% annual management fee.
   function setUp() public {
     vm.warp(1700000000);
@@ -2033,40 +2035,151 @@ contract ProgrammableBorrowerManagementFeeTest is Test {
     assertEq(asset.balanceOf(lender), 445.5e18);
   }
 
-  /// @notice A loss stop rejects even one unit of calculated yield without mutating APR0 or fee state.
-  /// @param tiny Whether the programmable yield is exactly one underlying unit.
-  /// @param drawn Whether yield comes from borrower debt rather than the ERC4626 vault.
-  function test_explicitLossRejectsCalculatedInterest(bool tiny, bool drawn) external {
+  /// @notice An ERC4626-only loss reduces lender claims while the full draw continues to accrue interest.
+  function test_erc4626OnlyLossPreservesBorrowerPrincipal() external {
+    vm.prank(owner);
+    cdo.setFeeParams(owner, 0, 100000, 0);
     _start(500e18);
-    if (drawn) {
-      vm.prank(borrower);
-      facility.borrow(tiny ? 10 : 400e18);
-    } else {
-      vault.addGain(tiny ? 1 : 100e18);
-    }
+    vm.prank(borrower);
+    facility.borrow(200e18);
+    vault.applyLoss(60e18);
     vm.warp(cdo.epochEndDate());
-    assertGt(facility.totalInterestDueNow(), 0, "test requires calculated interest");
-    uint256 pendingBasis = strategy.pendingWithdraws();
-    uint256 pendingPrincipal = strategy.apr0TotalPrincipal();
-    uint256 checkpoint = cdo.latestHarvestBlock();
+    assertEq(facility.vaultLoss(), 60e18);
+    assertEq(facility.borrowerInterestAccruedNow(), 20e18);
+
+    // Earned interest covers 20 of the 60 vault loss. Active and pending lenders each bear 20.
     vm.prank(manager);
-    vm.expectRevert(NotAllowed.selector);
-    cdo.stopEpochWithDuration(0, 0, 365 days, 100e18);
-    assertTrue(cdo.isEpochRunning(), "rejected stop ended epoch");
-    assertTrue(facility.epochAccountingActive(), "rejected stop settled facility");
-    assertEq(strategy.pendingWithdraws(), pendingBasis, "rejected stop changed receipts");
-    assertEq(strategy.apr0TotalPrincipal(), pendingPrincipal, "rejected stop closed APR0 bucket");
-    assertEq(cdo.pendingWithdrawFees(), 5e18, "rejected stop changed fee floor");
-    assertEq(cdo.latestHarvestBlock(), checkpoint, "rejected stop accrued fees");
-    if (drawn) {
-      deal(address(asset), borrower, facility.borrowerPrincipal() + facility.borrowerInterestOwedNow(), true);
-      vm.startPrank(borrower);
-      asset.approve(address(facility), type(uint256).max);
-      facility.repay(0);
-      vm.stopPrank();
-    }
-    // The rejected explicit loss does not prevent an ordinary interest-bearing stop.
+    cdo.stopEpochWithDuration(0, 0, 365 days, 40e18);
+    assertFalse(cdo.defaulted());
+    assertEq(cdo.getContractValue(), 480e18);
+    vm.prank(lender);
+    cdo.claimWithdrawRequest();
+    assertEq(asset.balanceOf(lender), 480e18);
+    assertEq(facility.borrowerPrincipal(), 200e18);
+    assertEq(facility.borrowerInterestDebt(), 20e18);
+
+    vm.prank(manager);
+    cdo.startEpoch();
     _stop(false);
+    assertEq(facility.borrowerInterestDebt(), 40e18, "second year earns 20 on the full draw");
+  }
+
+  /// @notice Settling with an explicit loss credits measured yield and allows writing off borrower debt in the buffer.
+  /// @param vaultGains True to combine an ERC4626 gain with the loan loss; false to include an ERC4626 loss.
+  function testFuzz_explicitLossSettlesYieldAndWriteOffUpdatesBorrowerLedger(bool vaultGains) external {
+    vm.prank(owner);
+    cdo.setFeeParams(owner, 0, 100000, 0);
+    _start(500e18);
+    vm.prank(borrower);
+    facility.borrow(200e18);
+    if (vaultGains) vault.addGain(80e18);
+    else vault.applyLoss(60e18);
+    vm.warp(cdo.epochEndDate());
+    assertEq(facility.totalInterestDueNow(), vaultGains ? 100e18 : 0);
+
+    vm.startPrank(manager);
+    vm.expectRevert(NotAllowed.selector);
+    facility.writeOffBorrowerDebt(110e18, 0);
+    vm.expectRevert(NotAllowed.selector);
+    cdo.stopEpochWithDuration(0, 1, 365 days, 110e18);
+    vm.expectRevert(NotAllowed.selector);
+    cdo.stopEpochWithDuration(0, 2, 365 days, 110e18);
+    cdo.stopEpochWithDuration(0, 0, 365 days, vaultGains ? 110e18 : 150e18);
+    vm.stopPrank();
+
+    vm.prank(borrower);
+    vm.expectRevert(NotAllowed.selector);
+    facility.writeOffBorrowerDebt(110e18, 0);
+
+    vm.startPrank(manager);
+    vm.expectRevert(InvalidAmount.selector);
+    facility.writeOffBorrowerDebt(0, 0);
+    vm.expectRevert(InvalidAmount.selector);
+    facility.writeOffBorrowerDebt(200e18 + 1, 0);
+    vm.expectRevert(InvalidAmount.selector);
+    facility.writeOffBorrowerDebt(0, 20e18 + 1);
+    vm.expectEmit(false, false, false, true, address(facility));
+    emit BorrowerDebtWrittenOff(110e18, 0);
+    facility.writeOffBorrowerDebt(110e18, 0);
+    vm.stopPrank();
+
+    uint256 half = vaultGains ? 495e18 : 425e18;
+    assertFalse(cdo.defaulted());
+    assertFalse(cdo.isEpochRunning());
+    assertEq(cdo.lastEpochInterest(), vaultGains ? 50e18 : 0);
+    assertEq(cdo.getContractValue(), half);
+    vm.prank(lender);
+    cdo.claimWithdrawRequest();
+    assertEq(asset.balanceOf(lender), half);
+    assertEq(facility.borrowerPrincipal(), 90e18);
+    assertEq(facility.borrowerInterestDebt(), 20e18);
+    _assertBacking();
+
+    vm.prank(manager);
+    cdo.startEpoch();
+    _stop(false);
+    assertEq(facility.borrowerInterestDebt(), 29e18, "second year earns 9 on the remaining 90");
+    assertEq(cdo.getContractValue(), half + 9e18);
+    _assertBacking();
+  }
+
+  /// @notice A full write-off between epochs clears principal, settled debt, and buffer accrual dust so borrower can rotate.
+  function test_fullBorrowerWriteOffInBufferAllowsBorrowerRotation() external {
+    vm.prank(owner);
+    cdo.setFeeParams(owner, 0, 100000, 0);
+    _start(0);
+    vm.prank(borrower);
+    facility.borrow(200e18);
+    _stop(false);
+    assertEq(facility.borrowerInterestDebt(), 20e18);
+
+    vm.prank(manager);
+    cdo.startEpoch();
+    vm.warp(cdo.epochEndDate());
+    vm.prank(manager);
+    cdo.stopEpochWithDuration(0, 0, 365 days, 240e18);
+
+    vm.warp(block.timestamp + 1 hours);
+    vm.prank(manager);
+    vm.expectEmit(false, false, false, true, address(facility));
+    emit BorrowerDebtWrittenOff(200e18, 40e18);
+    facility.writeOffBorrowerDebt(200e18, 40e18);
+
+    assertEq(facility.borrowerPrincipal(), 0);
+    assertEq(facility.borrowerInterestDebt(), 0);
+    assertEq(facility.borrowerInterestAccrued(), 0);
+    assertEq(cdo.getContractValue(), 800e18);
+    _assertBacking();
+
+    address newBorrower = makeAddr("newBorrower");
+    vm.prank(owner);
+    facility.setBorrower(newBorrower);
+    assertEq(facility.borrower(), newBorrower);
+  }
+
+  /// @notice A measured one-unit gain is paid before the draw is written off and does not trigger a recall.
+  function test_explicitLoanLossSettlesOneUnitOfYield() external {
+    vm.prank(owner);
+    cdo.setFeeParams(owner, 0, 100000, 0);
+    vm.prank(manager);
+    facility.setBorrowerApr(0);
+    _start(0);
+    vm.prank(borrower);
+    facility.borrow(100e18);
+    vault.addGain(1);
+    vm.warp(cdo.epochEndDate());
+    assertEq(facility.totalInterestDueNow(), 1);
+
+    vm.startPrank(manager);
+    cdo.stopEpochWithDuration(0, 0, 365 days, 100e18);
+    facility.writeOffBorrowerDebt(100e18, 0);
+    vm.stopPrank();
+
+    assertFalse(cdo.defaulted());
+    assertEq(cdo.epochDuration(), 365 days);
+    assertEq(facility.borrowerPrincipal(), 0);
+    assertEq(cdo.lastEpochInterest(), 1);
+    assertEq(cdo.getContractValue(), 900e18 + 1);
     _assertBacking();
   }
 

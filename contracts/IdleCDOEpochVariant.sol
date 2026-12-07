@@ -363,15 +363,15 @@ contract IdleCDOEpochVariant is IdleCDOCreditVault {
     // we check if there are donated assets to the pool and transfer them to the feeReceiver if any
     _skimDonatedAssets();
 
-    _interest = _resolveStopEpochInterest(_interest);
     if (_lossAmount != 0) {
-      // Reject close, positive fixed-borrower input, or positive calculated programmable interest.
-      _checkNotAllowed(_isRequestingAllFunds || _interest != (isProgrammableBorrower ? _pendingWithdrawFees : 0));
+      // A reported loss requires a zero interest input, excluding full recall and manual overrides.
+      _checkNotAllowed(_interest != 0);
       // Keep only booked withdrawal fees unless this is a single-tranche fixed-rate vault.
       if (!_isSingleTrancheFixedRate(_strategy)) {
         expectedEpochInterest = _pendingWithdrawFees;
       }
     }
+    _interest = _resolveStopEpochInterest(_interest);
 
     // Cap realized yield before APR-zero settlement splits it between active and withdrawing lenders.
     if (!_isRequestingAllFunds && _interest > 1) {
@@ -533,8 +533,7 @@ contract IdleCDOEpochVariant is IdleCDOCreditVault {
   /// @notice Stop epoch and set new duration
   /// @dev see stopEpoch and setEpochParams for more details, bufferPeriod is not modified
   /// Loss accounting policy for `_lossAmount`:
-  /// - nonzero loss requires `_interest == 0`; single-tranche fixed-rate vaults settle quoted interest before the loss, while other vaults settle zero active interest and preserve pending withdrawal fees
-  /// - programmable borrowers must also have zero calculated interest
+  /// - nonzero loss requires `_interest == 0`; programmable borrowers settle measured yield and single-tranche fixed-rate vaults settle quoted interest before the loss, while other vaults settle zero active interest and preserve pending withdrawal fees
   /// - pending receipts share the pending portion of the loss pro rata because tranche identity is not stored
   /// - the remaining active-position loss uses the ordinary BB-first tranche waterfall
   /// - hard borrower defaults instead apply one aggregate recovery multiplier to active and pending claims
