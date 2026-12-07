@@ -815,12 +815,14 @@ contract TestIdleCDOEpochQueue is Test {
     vm.warp(cdoEpoch.epochEndDate() + 1);
 
     uint256 pendingBasis = strategy.pendingWithdraws();
-    // Explicit-loss stops waive the expected active interest before splitting the loss.
-    uint256 activeBasis = cdoEpoch.getContractValue();
+    // This fee-free single-tranche fixed-rate vault settles its quoted interest before the loss.
+    uint256 interest = cdoEpoch.expectedEpochInterest();
+    uint256 activeBasis = cdoEpoch.getContractValue() + interest;
     uint256 totalBasis = activeBasis + pendingBasis;
     uint256 totalRecovery = totalBasis / 100_000;
     uint256 lossAmount = totalBasis - totalRecovery;
-    uint256 fundsToRepay = pendingBasis - lossAmount * pendingBasis / totalBasis;
+    // The borrower pays the full interest plus the pending receipts left after their share of the loss.
+    uint256 fundsToRepay = interest + pendingBasis - lossAmount * pendingBasis / totalBasis;
     deal(address(underlying), strategy.borrower(), fundsToRepay, true);
     vm.prank(strategy.borrower());
     underlying.approve(address(cdoEpoch), fundsToRepay);

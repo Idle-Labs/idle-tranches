@@ -776,8 +776,10 @@ contract TestIdleCreditVault is TestIdleCDOLossMgmt {
     vm.stopPrank();
 
     idleCDO.depositAA(1000 * ONE_SCALE);
-    vm.prank(owner);
+    vm.startPrank(owner);
     cdoEpoch.setIsAYSActive(false);
+    cdoEpoch.setBBDepositEnabled(false);
+    vm.stopPrank();
 
     _startEpochAndCheckPrices(0);
     _setFeeParams(TL_MULTISIG, 0, FULL_ALLOC, managementFee);
@@ -1136,6 +1138,7 @@ contract TestIdleCreditVault is TestIdleCDOLossMgmt {
     _setManagementFee(1_000);
     vm.startPrank(owner);
     cdoEpoch.setIsAYSActive(false);
+    cdoEpoch.setBBDepositEnabled(false);
     cdoEpoch.setIsDepositDuringEpochDisabled(false);
     vm.stopPrank();
     _toggleEpoch(true, 0, 0);
@@ -1734,12 +1737,12 @@ contract TestIdleCreditVault is TestIdleCDOLossMgmt {
 
   function testDepositDuringEpochMintsDiscountedShares() external {
     uint256 amountAA = 10000 * ONE_SCALE;
-    uint256 amountBB = 10000 * ONE_SCALE;
 
     idleCDO.depositAA(amountAA);
-    idleCDO.depositBB(amountBB);
-    vm.prank(owner);
+    vm.startPrank(owner);
     cdoEpoch.setIsAYSActive(false);
+    cdoEpoch.setBBDepositEnabled(false);
+    vm.stopPrank();
 
     _startEpochAndCheckPrices(0);
 
@@ -1779,8 +1782,10 @@ contract TestIdleCreditVault is TestIdleCDOLossMgmt {
 
     uint256 initialDeposit = 1000 * ONE_SCALE;
     idleCDO.depositAA(initialDeposit);
-    vm.prank(owner);
+    vm.startPrank(owner);
     cdoEpoch.setIsAYSActive(false);
+    cdoEpoch.setBBDepositEnabled(false);
+    vm.stopPrank();
 
     _startEpochAndCheckPrices(0);
     uint256 expectedEpochInterest = 100 * ONE_SCALE;
@@ -1840,8 +1845,10 @@ contract TestIdleCreditVault is TestIdleCDOLossMgmt {
 
     uint256 initialDeposit = 1000 * ONE_SCALE;
     idleCDO.depositAA(initialDeposit);
-    vm.prank(owner);
+    vm.startPrank(owner);
     cdoEpoch.setIsAYSActive(false);
+    cdoEpoch.setBBDepositEnabled(false);
+    vm.stopPrank();
 
     _startEpochAndCheckPrices(0);
     uint256 expectedEpochInterest = 100 * ONE_SCALE;
@@ -1903,8 +1910,10 @@ contract TestIdleCreditVault is TestIdleCDOLossMgmt {
 
     uint256 initialDeposit = 1000 * ONE_SCALE;
     idleCDO.depositAA(initialDeposit);
-    vm.prank(owner);
+    vm.startPrank(owner);
     cdoEpoch.setIsAYSActive(false);
+    cdoEpoch.setBBDepositEnabled(false);
+    vm.stopPrank();
 
     _startEpochAndCheckPrices(0);
     _setFeeParams(cdoEpoch.feeReceiver(), cdoEpoch.fee(), cdoEpoch.feeSplit(), mgmtFeeRate);
@@ -1964,8 +1973,10 @@ contract TestIdleCreditVault is TestIdleCDOLossMgmt {
 
     uint256 initialDeposit = 1000 * ONE_SCALE;
     idleCDO.depositAA(initialDeposit);
-    vm.prank(owner);
+    vm.startPrank(owner);
     cdoEpoch.setIsAYSActive(false);
+    cdoEpoch.setBBDepositEnabled(false);
+    vm.stopPrank();
 
     _startEpochAndCheckPrices(0);
     _setFeeParams(cdoEpoch.feeReceiver(), cdoEpoch.fee(), cdoEpoch.feeSplit(), mgmtFeeRate);
@@ -2024,6 +2035,7 @@ contract TestIdleCreditVault is TestIdleCDOLossMgmt {
     idleCDO.depositAA(1_000 * ONE_SCALE);
     vm.startPrank(owner);
     cdoEpoch.setIsAYSActive(false);
+    cdoEpoch.setBBDepositEnabled(false);
     cdoEpoch.setIsDepositDuringEpochDisabled(false);
     cdoEpoch.setIsInterestMinted(minted);
     vm.stopPrank();
@@ -2063,8 +2075,8 @@ contract TestIdleCreditVault is TestIdleCDOLossMgmt {
     assertFalse(cdoEpoch.defaulted(), 'fee threshold blocked settlement');
   }
 
-  /// @notice Replays CE-4 with AYS disabled and measures the proposed cap's effect on actual settlement.
-  function testDepositDuringEpochCapChangesJuniorAdjustmentEntitlement() external {
+  /// @notice Multi-tranche fixed-split vaults reject mid-epoch deposits even after BB withdraws.
+  function testDepositDuringEpochRejectedForMultiTrancheFixedSplit() external {
     vm.startPrank(manager);
     cdoEpoch.setEpochParams(365 days, 0);
     IdleCreditVault(address(strategy)).setAprs(10e18, 10e18);
@@ -2073,48 +2085,26 @@ contract TestIdleCreditVault is TestIdleCDOLossMgmt {
     cdoEpoch.setIsAYSActive(false);
     cdoEpoch.setIsDepositDuringEpochDisabled(false);
     vm.stopPrank();
-    // Reproduce the auditor's fixed 80/20 initializer configuration, not an AYS deployment.
     stdstore.target(address(cdoEpoch)).sig(cdoEpoch.trancheAPRSplitRatio.selector).checked_write(80_000);
     idleCDO.depositAA(1_000 * ONE_SCALE);
     idleCDO.depositBB(100 * ONE_SCALE);
     cdoEpoch.requestWithdraw(0, address(BBtranche));
     _startEpochAndCheckPrices(0);
-    // The new 1,000 deposit enters at epoch start, so it earns a full year's gross interest.
+
     address entrant = makeAddr('junior-adjustment-entrant');
     deal(defaultUnderlying, entrant, 1_000 * ONE_SCALE, true);
-    uint256 cap = 1_000 * ONE_SCALE * ONE_TRANCHE / cdoEpoch.priceAA();
     vm.startPrank(entrant);
     underlying.approve(address(cdoEpoch), 1_000 * ONE_SCALE);
-    uint256 issued = cdoEpoch.depositDuringEpoch(1_000 * ONE_SCALE, address(AAtranche));
+    vm.expectRevert(abi.encodeWithSelector(NotAllowed.selector));
+    cdoEpoch.depositDuringEpoch(1_000 * ONE_SCALE, address(AAtranche));
     vm.stopPrank();
-    assertGt(issued, cap, 'test must exercise a binding share cap');
-    uint256 snapshot = vm.snapshot();
-    vm.prank(owner);
-    cdoEpoch.updateAccounting();
-    assertLt(cdoEpoch.priceAA(), ONE_SCALE, 'current mint must reproduce the interim price drop');
-    deal(defaultUnderlying, borrower, _expectedFundsEndEpoch(), true);
-    vm.warp(cdoEpoch.epochEndDate());
-    vm.prank(manager);
-    cdoEpoch.stopEpoch(initialProvidedApr, 0);
-    uint256 uncapped = issued * cdoEpoch.lastNAVAA() / AAtranche.totalSupply();
-    assertApproxEqAbs(uncapped, 1_080 * ONE_SCALE, 2, 'uncapped entrant entitlement');
-    assertApproxEqAbs(AAtranche.balanceOf(address(this)) * cdoEpoch.lastNAVAA() / AAtranche.totalSupply(), 1_070_400_000, 2, 'uncapped existing entitlement');
 
-    assertTrue(vm.revertTo(snapshot), 'snapshot restore failed');
-    // Model only the proposed mint cap: remove excess entrant shares, leaving principal and interest unchanged.
-    vm.prank(address(cdoEpoch));
-    AAtranche.burn(entrant, issued - cap);
+    // Closing BB deposits does not lift the guard while locked BB shares remain outstanding.
     vm.prank(owner);
-    cdoEpoch.updateAccounting();
-    assertEq(cdoEpoch.priceAA(), ONE_SCALE, 'cap did not preserve the interim price');
-    deal(defaultUnderlying, borrower, _expectedFundsEndEpoch(), true);
-    vm.warp(cdoEpoch.epochEndDate());
-    vm.prank(manager);
-    cdoEpoch.stopEpoch(initialProvidedApr, 0);
-    uint256 capped = cap * cdoEpoch.lastNAVAA() / AAtranche.totalSupply();
-    assertApproxEqAbs(capped, 1_075_200_000, 2, 'capped entrant entitlement');
-    assertApproxEqAbs(AAtranche.balanceOf(address(this)) * cdoEpoch.lastNAVAA() / AAtranche.totalSupply(), 1_075_200_000, 2, 'capped existing entitlement');
-    assertGt(uncapped, capped, 'cap must reduce the entrant payout');
+    cdoEpoch.setBBDepositEnabled(false);
+    vm.prank(entrant);
+    vm.expectRevert(abi.encodeWithSelector(NotAllowed.selector));
+    cdoEpoch.depositDuringEpoch(1_000 * ONE_SCALE, address(AAtranche));
   }
 
   /// @notice A full circulating withdrawal leaves the production minimum shares backing residual NAV.
@@ -2139,8 +2129,10 @@ contract TestIdleCreditVault is TestIdleCDOLossMgmt {
 
     uint256 initialDeposit = 1000 * ONE_SCALE;
     idleCDO.depositAA(initialDeposit);
-    vm.prank(owner);
+    vm.startPrank(owner);
     cdoEpoch.setIsAYSActive(false);
+    cdoEpoch.setBBDepositEnabled(false);
+    vm.stopPrank();
 
     _startEpochAndCheckPrices(0);
     uint256 expectedEpochInterest = 200 * ONE_SCALE;
@@ -2231,7 +2223,7 @@ contract TestIdleCreditVault is TestIdleCDOLossMgmt {
     return _interest * aprRatio / FULL_ALLOC;
   }
 
-  function testDepositDuringEpochMintsDiscountedSharesBB() external {
+  function testDepositDuringEpochRejectedForBB() external {
     uint256 amountAA = 10000 * ONE_SCALE;
     uint256 amountBB = 10000 * ONE_SCALE;
 
@@ -2251,21 +2243,13 @@ contract TestIdleCreditVault is TestIdleCDOLossMgmt {
     uint256 depositAmount = 1000 * ONE_SCALE;
     deal(defaultUnderlying, user, depositAmount);
 
-    MidEpochDepositExpectations memory exp = _calcMidEpochDepositExpectations(address(BBtranche), depositAmount);
-    uint256 borrowerBal = IERC20Detailed(defaultUnderlying).balanceOf(borrower);
-    uint256 strategyTokenBal = IERC20Detailed(address(strategy)).balanceOf(address(cdoEpoch));
-
     vm.startPrank(user);
     IERC20Detailed(defaultUnderlying).approve(address(cdoEpoch), depositAmount);
-    uint256 minted = cdoEpoch.depositDuringEpoch(depositAmount, address(BBtranche));
+    vm.expectRevert(abi.encodeWithSelector(NotAllowed.selector));
+    cdoEpoch.depositDuringEpoch(depositAmount, address(BBtranche));
+    vm.expectRevert(abi.encodeWithSelector(NotAllowed.selector));
+    cdoEpoch.depositDuringEpoch(depositAmount, address(AAtranche));
     vm.stopPrank();
-
-    assertEq(minted, exp.expectedMinted, 'minted is wrong');
-    assertEq(IERC20(address(BBtranche)).balanceOf(user), minted, 'user tranche balance is wrong');
-    assertEq(cdoEpoch.expectedEpochInterest(), exp.expectedInterest + exp.interest, 'expectedEpochInterest is wrong');
-    assertEq(cdoEpoch.lastNAVBB(), exp.lastNAVTranche + depositAmount, 'lastNAVBB is wrong');
-    assertEq(IERC20Detailed(defaultUnderlying).balanceOf(borrower) - borrowerBal, depositAmount, 'borrower funds are wrong');
-    assertEq(IERC20Detailed(address(strategy)).balanceOf(address(cdoEpoch)) - strategyTokenBal, depositAmount, 'strategy token balance is wrong');
   }
 
   function testDepositDuringEpochRevertsWhenNotRunning() external {
@@ -2931,12 +2915,12 @@ contract TestIdleCreditVault is TestIdleCDOLossMgmt {
 
   function testDepositDuringEpochHandlesPendingFeesGtExpected() external {
     uint256 amountAA = 10000 * ONE_SCALE;
-    uint256 amountBB = 10000 * ONE_SCALE;
 
     idleCDO.depositAA(amountAA);
-    idleCDO.depositBB(amountBB);
-    vm.prank(owner);
+    vm.startPrank(owner);
     cdoEpoch.setIsAYSActive(false);
+    cdoEpoch.setBBDepositEnabled(false);
+    vm.stopPrank();
 
     _startEpochAndCheckPrices(0);
 
@@ -4309,6 +4293,7 @@ contract TestIdleCreditVault is TestIdleCDOLossMgmt {
     vm.startPrank(owner);
     cdoEpoch.setFeeParams(TL_MULTISIG, 0, FULL_ALLOC, 0);
     cdoEpoch.setIsAYSActive(false);
+    cdoEpoch.setBBDepositEnabled(false);
     vm.stopPrank();
     vm.startPrank(manager);
     cdoEpoch.setEpochParams(365 days, 0);
@@ -5374,6 +5359,7 @@ contract TestIdleCreditVault is TestIdleCDOLossMgmt {
 
     vm.startPrank(owner);
     cdoEpoch.setIsAYSActive(false);
+    cdoEpoch.setBBDepositEnabled(false);
     cdoEpoch.setIsDepositDuringEpochDisabled(false);
     vm.stopPrank();
     _startEpochAndCheckPrices(0);
@@ -5417,6 +5403,7 @@ contract TestIdleCreditVault is TestIdleCDOLossMgmt {
     idleCDO.depositAA(10_000 * ONE_SCALE);
     vm.startPrank(owner);
     cdoEpoch.setIsAYSActive(false);
+    cdoEpoch.setBBDepositEnabled(false);
     cdoEpoch.setIsDepositDuringEpochDisabled(false);
     vm.stopPrank();
     _startEpochAndCheckPrices(0);
@@ -5983,6 +5970,7 @@ contract TestIdleCreditVault is TestIdleCDOLossMgmt {
 
     vm.startPrank(owner);
     cdoEpoch.setIsAYSActive(false);
+    cdoEpoch.setBBDepositEnabled(false);
     cdoEpoch._setLimit(cdoEpoch.getContractValue() + depositAmount);
     vm.stopPrank();
 
@@ -7166,6 +7154,7 @@ contract TestIdleCreditVault is TestIdleCDOLossMgmt {
     vm.startPrank(owner);
     cdoEpoch.setEpochParams(365 days, 0);
     cdoEpoch.setIsAYSActive(withBB);
+    cdoEpoch.setBBDepositEnabled(withBB);
     cdoEpoch.setIsInterestMinted(minted);
     vm.stopPrank();
 
@@ -7404,6 +7393,8 @@ contract TestIdleCreditVault is TestIdleCDOLossMgmt {
     vm.warp(cdoEpoch.epochEndDate());
     vm.prank(manager);
     cdoEpoch.stopEpoch(initialProvidedApr, 0);
+    vm.prank(owner);
+    cdoEpoch.setBBDepositEnabled(true);
     _depositWithUser(makeAddr('small-bb'), ONE_SCALE, false);
     vm.prank(manager);
     cdoEpoch.startEpoch();
@@ -8205,10 +8196,13 @@ contract TestIdleCreditVault is TestIdleCDOLossMgmt {
 
   /// @notice Old fee reserves are excluded from the new epoch's interest base and reset at the next start.
   function testWriteOffCarriedFeesAndNextEpochReset() external {
+    uint256 targetApr = initialProvidedApr;
+    initialProvidedApr = 0;
     _startWriteOffFeeEpoch(false, false);
+    initialProvidedApr = targetApr;
     vm.warp(cdoEpoch.epochEndDate());
     vm.prank(manager);
-    cdoEpoch.stopEpoch(initialProvidedApr, 2);
+    cdoEpoch.stopEpoch(targetApr, 0);
     assertGt(cdoEpoch.unclaimedFees(), 0, 'fee reserve did not carry');
     vm.prank(manager);
     cdoEpoch.startEpoch();
@@ -8236,10 +8230,28 @@ contract TestIdleCreditVault is TestIdleCDOLossMgmt {
     testWriteOffMidEpochSettlementFuzz(180, 100_000 * ONE_SCALE, 9_000, 0, 0, false);
   }
 
-  /// @notice A zero-APR epoch can retire principal while retaining management-fee backing.
+  /// @notice A zero-APR epoch blocks mid-epoch deposits while still letting write-offs retain management-fee backing.
   function testWriteOffMidEpochZeroApr() external {
     initialProvidedApr = 0;
-    testWriteOffMidEpochSettlementFuzz(180, 100_000 * ONE_SCALE, 9_000, 1_000, 0, false);
+    _startWriteOffFeeEpoch(false, false);
+    vm.prank(manager);
+    cdoEpoch.setIsDepositDuringEpochDisabled(false);
+    vm.warp(block.timestamp + 180 days);
+
+    address entrant = makeAddr('zero-apr-entrant');
+    deal(defaultUnderlying, entrant, 1_000 * ONE_SCALE, true);
+    vm.startPrank(entrant);
+    underlying.approve(address(cdoEpoch), 1_000 * ONE_SCALE);
+    vm.expectRevert(abi.encodeWithSelector(NotAllowed.selector));
+    cdoEpoch.depositDuringEpoch(1_000 * ONE_SCALE, address(AAtranche));
+    vm.stopPrank();
+
+    uint256 shares = AAtranche.balanceOf(borrower) * 9_000 / 10_000;
+    vm.prank(borrower);
+    cdoEpoch.writeOffDeposit(shares, address(AAtranche));
+    assertGt(cdoEpoch.unclaimedFees(), 0, 'management fees were not preserved');
+    assertEq(strategyToken.balanceOf(address(cdoEpoch)), cdoEpoch.lastNAVAA() + cdoEpoch.unclaimedFees(), 'fee backing lost');
+    _settleWriteOffLender();
   }
 
   /// @notice Mid-epoch deposits remain blocked for economically active AA/BB books with AYS enabled.
@@ -8255,7 +8267,7 @@ contract TestIdleCreditVault is TestIdleCDOLossMgmt {
     _settleWriteOffLender();
   }
 
-  /// @notice A fixed-split dual-tranche vault settles the remaining gross interest and both tranche NAVs.
+  /// @notice A fixed-split dual-tranche vault rejects mid-epoch deposits and still settles write-offs across both tranches.
   /// @param burnBB Whether the borrower retires junior shares.
   function testWriteOffMidEpochFixedSplitBothTranches(bool burnBB) external {
     _startWriteOffFeeEpoch(false, true);
@@ -8265,10 +8277,11 @@ contract TestIdleCreditVault is TestIdleCDOLossMgmt {
     vm.prank(manager);
     cdoEpoch.setIsDepositDuringEpochDisabled(false);
     vm.warp(block.timestamp + 182.5 days);
-    _writeOffTestEntry(makeAddr('mixed-entry'), 10_000 * ONE_SCALE);
+    vm.expectRevert(abi.encodeWithSelector(NotAllowed.selector));
+    cdoEpoch.depositDuringEpoch(ONE_SCALE, address(AAtranche));
     uint256 ratio = cdoEpoch.trancheAPRSplitRatio();
-    // Original 20,000 earns 2,000; the halfway entry earns 500.
-    assertEq(cdoEpoch.expectedEpochInterest(), 2_500 * ONE_SCALE, 'incorrect entry interest');
+    // Original 20,000 earns 2,000.
+    assertEq(cdoEpoch.expectedEpochInterest(), 2_000 * ONE_SCALE, 'incorrect opening interest');
     if (burnBB) {
       vm.prank(makeAddr('write-off-fee-lender'));
       BBtranche.transfer(borrower, 5_000 * ONE_TRANCHE);
@@ -8278,8 +8291,8 @@ contract TestIdleCreditVault is TestIdleCDOLossMgmt {
     cdoEpoch.writeOffDeposit(5_000 * ONE_TRANCHE, burnBB ? address(BBtranche) : address(AAtranche));
     uint256 retired = backing - strategyToken.balanceOf(address(cdoEpoch));
     uint256 interest = cdoEpoch.expectedEpochInterest();
-    // Gross interest accrues at the capital-weighted 2,500 / 30,000 rate, independent of the yield split.
-    assertApproxEqAbs(interest, 2_500 * ONE_SCALE - retired / 12, 1, 'gross interest proration wrong');
+    // Gross interest accrues at 10% of the surviving principal, independent of the yield split.
+    assertApproxEqAbs(interest, 2_000 * ONE_SCALE - retired / 10, 1, 'gross interest proration wrong');
     uint256 aaNav = cdoEpoch.lastNAVAA();
     uint256 bbNav = cdoEpoch.lastNAVBB();
     _settleWriteOffLender();
@@ -8456,7 +8469,7 @@ contract CreditVaultManagementFeeAllocationTest is Test {
     vm.startPrank(owner);
     strategy.setWhitelistedCDO(address(cdo));
     cdo.setFeeParams(owner, 0, 0, 1000);
-    cdo.setBBDepositEnabled(true);
+    cdo.setBBDepositEnabled(bbAmount != 0);
     cdo.setIsAYSActive(adaptive);
     vm.stopPrank();
     vm.startPrank(manager);
@@ -8589,11 +8602,14 @@ contract CreditVaultManagementFeeAllocationTest is Test {
     asset.approve(address(cdo), type(uint256).max);
     uint256 cashBefore = asset.balanceOf(borrower);
     vm.prank(manager);
+    vm.expectRevert(NotAllowed.selector);
     cdo.stopEpochWithDuration(10e18, 70 * UNIT, 365 days, 0);
+    vm.prank(manager);
+    cdo.stopEpochWithDuration(10e18, 120 * UNIT, 365 days, 0);
 
-    assertEq(cashBefore - asset.balanceOf(borrower), (minted ? 110 : 180) * UNIT);
-    assertEq(cdo.lastEpochInterest(), 70 * UNIT);
-    assertEq(cdo.lastNAVAA(), 970 * UNIT);
+    assertEq(cashBefore - asset.balanceOf(borrower), (minted ? 110 : 230) * UNIT);
+    assertEq(cdo.lastEpochInterest(), 120 * UNIT);
+    assertEq(cdo.lastNAVAA(), 1020 * UNIT);
     assertEq(strategy.unscaledApr(), 10e18);
     vm.prank(bob);
     cdo.claimWithdrawRequest();
@@ -8914,7 +8930,7 @@ contract CreditVaultManagementFeeAllocationTest is Test {
 
   /// @notice Normal mid-epoch actions change backing only by principal, even while interest accrues.
   function testFuzz_unsettledInterestDoesNotEnterBacking(uint8 steps, uint256 seed, bool minted) public {
-    _deploy(false, 80000, 900 * UNIT, 100 * UNIT);
+    _deploy(false, 100000, 1000 * UNIT, 0);
     vm.startPrank(owner);
     cdo.setFeeParams(owner, 10000, 0, 1000);
     cdo.setIsInterestMinted(minted);
@@ -8943,7 +8959,7 @@ contract CreditVaultManagementFeeAllocationTest is Test {
 
   /// @notice Execute a normal action and return its independently calculated principal change.
   /// @param action Checkpoint, fee setter, deposit, write-off, or raw donation.
-  /// @param seed Select amounts and the deposit tranche.
+  /// @param seed Select amounts for the action.
   /// @return delta Signed principal minted or burned by this action.
   function _unsettledInterestAction(uint256 action, uint256 seed) internal returns (int256 delta) {
     if (action == 0) {
@@ -8954,11 +8970,10 @@ contract CreditVaultManagementFeeAllocationTest is Test {
       cdo.setFeeParams(owner, 10000, 0, 1000);
     } else if (action == 2) {
       uint256 amount = (seed % 1000 + 1) * UNIT;
-      address tranche = seed % 2 == 0 ? cdo.AATranche() : cdo.BBTranche();
       deal(address(asset), bob, amount, true);
       vm.startPrank(bob);
       asset.approve(address(cdo), amount);
-      cdo.depositDuringEpoch(amount, tranche);
+      cdo.depositDuringEpoch(amount, cdo.AATranche());
       vm.stopPrank();
       delta = int256(amount);
     } else if (action == 3) {
@@ -9320,16 +9335,20 @@ contract CreditVaultManagementFeeAllocationTest is Test {
     assertEq(cdo.unclaimedFees(), 0);
   }
 
-  /// @notice A one-microdollar BB position cannot block AA deposits merely by being smaller than total fees.
-  function test_tinyBBDoesNotBlockMidEpochAADeposit() public {
+  /// @notice A one-microdollar BB position survives fee checkpoints without defaulting while blocking mid-epoch entry.
+  function test_tinyBBDoesNotBlockAccountingAndBlocksMidEpochDeposit() public {
     _deploy(false, 100000, 1000 * UNIT, 1);
     _start();
     vm.warp(block.timestamp + 1 days);
+    address aa = cdo.AATranche();
     deal(address(asset), bob, 1000 * UNIT, true);
     vm.startPrank(bob);
     asset.approve(address(cdo), 1000 * UNIT);
-    cdo.depositDuringEpoch(1000 * UNIT, cdo.AATranche());
+    vm.expectRevert(NotAllowed.selector);
+    cdo.depositDuringEpoch(1000 * UNIT, aa);
     vm.stopPrank();
+    vm.prank(owner);
+    cdo.updateAccounting();
     assertGt(cdo.unclaimedFees(), 1);
     assertEq(cdo.lastNAVBB(), 1);
     assertFalse(cdo.defaulted());
@@ -9504,32 +9523,32 @@ contract CreditVaultManagementFeeAllocationTest is Test {
     assertEq(asset.balanceOf(alice) - beforeClaim, 110 * UNIT);
   }
 
-  /// @notice Both mid-epoch tranche deposits receive their prorated yield less their own NAV-based fee.
-  /// @param senior Whether to deposit into AA rather than BB.
+  /// @notice Single-tranche mid-epoch deposits settle their projected entitlement in cash and minted modes.
+  /// @param minted Whether settlement mints interest and fees instead of pulling cash.
   /// @param withPerf Whether a 10% performance fee is also enabled.
-  function testFuzz_midEpochDepositSettlesProjectedEntitlement(bool senior, bool withPerf) public {
-    _deploy(false, 80000, 1000 * UNIT, 100 * UNIT);
-    vm.prank(owner);
+  function testFuzz_midEpochDepositSettlesProjectedEntitlement(bool minted, bool withPerf) public {
+    _deploy(false, 100000, 1000 * UNIT, 0);
+    vm.startPrank(owner);
     cdo.setFeeParams(owner, withPerf ? 10000 : 0, 0, 1000);
+    cdo.setIsInterestMinted(minted);
+    vm.stopPrank();
     _start();
     vm.warp(block.timestamp + 182.5 days);
-    address tranche = senior ? cdo.AATranche() : cdo.BBTranche();
+    address tranche = cdo.AATranche();
     deal(address(asset), bob, 1000 * UNIT, true);
     vm.startPrank(bob);
     asset.approve(address(cdo), 1000 * UNIT);
-    uint256 minted = cdo.depositDuringEpoch(1000 * UNIT, tranche);
+    uint256 mintedShares = cdo.depositDuringEpoch(1000 * UNIT, tranche);
     vm.stopPrank();
-    _assertEpochFeeSettlement(0, false);
-    uint256 endingValue = minted * cdo.tranchePrice(tranche) / 1e18;
-    // Half-year deposit: $50 gross yield, a $5 management fee, and $4.50 additional
-    // performance fee when enabled. Only yield and performance fees follow the 80/20 split.
-    uint256 expected = senior ? (withPerf ? 1031400000 : 1035000000) : (withPerf ? 1004100000 : 1005000000);
-    uint256 trancheNav = senior ? cdo.lastNAVAA() : cdo.lastNAVBB();
-    uint256 entitlement = minted * trancheNav / ERC20(tranche).totalSupply();
+    _assertEpochFeeSettlement(0, minted);
+    uint256 endingValue = mintedShares * cdo.tranchePrice(tranche) / 1e18;
+    // Half-year deposit: $50 gross yield, a $5 management fee, and $4.50 additional performance fee when enabled.
+    uint256 expected = withPerf ? 1040500000 : 1045000000;
+    uint256 entitlement = mintedShares * cdo.lastNAVAA() / ERC20(tranche).totalSupply();
     assertApproxEqAbs(entitlement, expected, 2, "entrant entitlement changed at settlement");
     // A six-decimal stored price rounds down before being multiplied by the holder's shares.
     assertGe(entitlement, endingValue);
-    assertLe(entitlement - endingValue, minted / 1e18 + 1, "payout exceeds stored-price rounding bound");
+    assertLe(entitlement - endingValue, mintedShares / 1e18 + 1, "payout exceeds stored-price rounding bound");
     assertEq(cdo.pendingManagementFees(), 0);
   }
 
@@ -9752,6 +9771,358 @@ contract CreditVaultManagementFeeAllocationTest is Test {
     assertEq(cdo.unclaimedFees(), expectedFee);
     assertEq(cdo.getContractValue(), cdo.lastNAVAA() + cdo.lastNAVBB());
     assertFalse(cdo.paused());
+  }
+
+  /// @notice Single-tranche fixed-rate vaults settle quoted interest before a loss and preserve LOSS-1 pro-rata split.
+  /// @param minted Whether epoch interest is minted as strategy tokens rather than pulled in cash.
+  /// @param withPerf Whether a 15% performance fee is charged on net interest.
+  /// @param withMgmt Whether a 2% annual management fee accrues across the mid-epoch deposit checkpoint.
+  /// @param withPending Whether an existing pending withdrawal receipt shares the loss pro rata.
+  function testFuzz_singleTrancheLossAfterMidEpochDeposit(bool minted, bool withPerf, bool withMgmt, bool withPending) public {
+    _deploy(false, 100000, 20_000_000 * UNIT, 0);
+    vm.startPrank(owner);
+    cdo.setFeeParams(owner, withPerf ? 15000 : 0, 0, withMgmt ? 2000 : 0);
+    cdo.setIsInterestMinted(minted);
+    vm.stopPrank();
+    vm.startPrank(manager);
+    cdo.setEpochParams(30 days, 5 days);
+    strategy.setAprsWithBuffer(10e18, 30 days, 5 days);
+    vm.stopPrank();
+
+    address aa = cdo.AATranche();
+    uint256 pendingBasis;
+    if (withPending) {
+      vm.prank(alice);
+      pendingBasis = cdo.requestWithdraw(2_000_000e18, aa);
+    }
+    _start();
+
+    // Deposit 5M one day before epoch end, triggering a mid-epoch management-fee checkpoint.
+    vm.warp(cdo.epochEndDate() - 1 days);
+    uint256 oldShares = ERC20(aa).totalSupply();
+    deal(address(asset), bob, 5_000_000 * UNIT, true);
+    vm.startPrank(bob);
+    asset.approve(address(cdo), 5_000_000 * UNIT);
+    uint256 newShares = cdo.depositDuringEpoch(5_000_000 * UNIT, aa);
+    vm.stopPrank();
+
+    // Snapshot the zero-loss settled values to compare proportional entitlements and exact LOSS-1 basis.
+    uint256 snap = vm.snapshot();
+    vm.warp(cdo.epochEndDate());
+    deal(address(asset), borrower, 50_000_000 * UNIT, true);
+    vm.prank(borrower);
+    asset.approve(address(cdo), type(uint256).max);
+    vm.prank(manager);
+    cdo.stopEpochWithDuration(10e18, 0, 30 days, 0);
+    uint256 noLossNav = cdo.lastNAVAA();
+    uint256 noLossTotalSupply = ERC20(aa).totalSupply();
+    uint256 noLossOldVal = oldShares * noLossNav / noLossTotalSupply;
+    uint256 noLossNewVal = newShares * noLossNav / noLossTotalSupply;
+    assertTrue(vm.revertTo(snap));
+
+    vm.warp(cdo.epochEndDate());
+    deal(address(asset), borrower, 50_000_000 * UNIT, true);
+    vm.prank(borrower);
+    asset.approve(address(cdo), type(uint256).max);
+    uint256 lossAmount = 1_000_000 * UNIT;
+    vm.prank(manager);
+    cdo.stopEpochWithDuration(10e18, 0, 30 days, lossAmount);
+    assertFalse(cdo.defaulted());
+
+    // LOSS-1: pending and active shares conserve the exact loss using the true settled active basis.
+    uint256 expectedPendingLoss = pendingBasis == 0 ? 0 : lossAmount * pendingBasis / (noLossNav + pendingBasis);
+    uint256 lossNav = cdo.lastNAVAA();
+    assertEq(lossNav, noLossNav - (lossAmount - expectedPendingLoss), "active loss does not match true settled basis");
+    assertEq(strategy.balanceOf(address(cdo)), lossNav + cdo.unclaimedFees(), "token backing violated");
+    if (withPending) {
+      uint256 expectedClaim = pendingBasis * ((pendingBasis - expectedPendingLoss) * 1e18 / pendingBasis) / 1e18;
+      uint256 beforeClaim = asset.balanceOf(alice);
+      vm.prank(alice);
+      cdo.claimWithdrawRequest();
+      assertEq(asset.balanceOf(alice) - beforeClaim, expectedClaim, "pending receipt haircut mismatched settled basis");
+    }
+    // Both cohorts retain the exact same ratio (lossNav / noLossNav) of their interest-inclusive entitlement.
+    uint256 lossSupply = ERC20(aa).totalSupply();
+    assertApproxEqAbs(oldShares * lossNav / lossSupply, noLossOldVal * lossNav / noLossNav, 2, "old cohort distorted");
+    assertApproxEqAbs(newShares * lossNav / lossSupply, noLossNewVal * lossNav / noLossNav, 2, "entrant principal transferred");
+  }
+
+  /// @notice Cash loss preview matches settlement after carried fees and mid-epoch checkpoints, including full wipe.
+  function test_cashLossPreviewMatchesSettlementAfterMidEpochCheckpointAndFullWipe() public {
+    _deploy(false, 100000, 1_000 * UNIT, 0);
+    vm.prank(owner);
+    cdo.setFeeParams(owner, 20000, 0, 2000);
+
+    // Carry unpaid management fees from epoch 1 (1% APR < 2% mgmt fee) so openingUnclaimedFees > 0.
+    vm.prank(manager);
+    strategy.setAprs(1e18, 1e18);
+    _start();
+    vm.warp(cdo.epochEndDate());
+    deal(address(asset), borrower, 1_000 * UNIT, true);
+    vm.prank(borrower);
+    asset.approve(address(cdo), type(uint256).max);
+    vm.prank(manager);
+    cdo.stopEpoch(10e18, 0);
+    uint256 carried = cdo.unclaimedFees();
+    assertGt(carried, 0, "test requires carried opening fees");
+
+    address aa = cdo.AATranche();
+    vm.prank(alice);
+    uint256 pendingBasis = cdo.requestWithdraw(200e18, aa);
+    _start();
+    assertEq(cdo.openingUnclaimedFees(), carried);
+
+    // Mid-epoch deposit checkpoints first-half management fees into lastNAVAA.
+    vm.warp(block.timestamp + 182.5 days);
+    deal(address(asset), bob, 1_000 * UNIT, true);
+    vm.startPrank(bob);
+    asset.approve(address(cdo), 1_000 * UNIT);
+    cdo.depositDuringEpoch(1_000 * UNIT, aa);
+    vm.stopPrank();
+    uint256 firstHalfMgmt = cdo.unclaimedFees() - carried;
+    assertGt(firstHalfMgmt, 0, "test requires mid-epoch management fee checkpoint");
+
+    // Measure exact settled active NAV at zero loss, then verify the preview matches it to the wei.
+    uint256 snap = vm.snapshot();
+    vm.warp(cdo.epochEndDate());
+    deal(address(asset), borrower, 10_000 * UNIT, true);
+    vm.prank(borrower);
+    asset.approve(address(cdo), type(uint256).max);
+    vm.prank(manager);
+    cdo.stopEpochWithDuration(10e18, 0, 365 days, 0);
+    uint256 settledActiveBasis = cdo.lastNAVAA();
+    assertTrue(vm.revertTo(snap));
+
+    vm.warp(cdo.epochEndDate());
+    // Checkpoint second-half management fees via owner update to inspect preview right before settlement.
+    uint256 previewSnap = vm.snapshot();
+    vm.prank(owner);
+    cdo.setFeeParams(owner, 20000, 0, 2000);
+    uint256 lossAmount = 500 * UNIT;
+    (uint256 pendingToFund, uint256 activeLoss) = strategy.previewLossAdjustedWithdrawFunds(lossAmount);
+    uint256 expectedPendingLoss = lossAmount * pendingBasis / (settledActiveBasis + pendingBasis);
+    assertEq(pendingToFund, pendingBasis - expectedPendingLoss, "preview pending funding diverged from settled basis");
+    assertEq(activeLoss, lossAmount - expectedPendingLoss, "preview active loss diverged from settled basis");
+    assertTrue(vm.revertTo(previewSnap));
+
+    // Exact full active-NAV loss with no pending receipts succeeds and keeps carried fees backed.
+    _deploy(false, 100000, 1_000 * UNIT, 0);
+    vm.prank(owner);
+    cdo.setFeeParams(owner, 20000, 0, 2000);
+    _start();
+    vm.warp(block.timestamp + 182.5 days);
+    aa = cdo.AATranche();
+    deal(address(asset), bob, 1_000 * UNIT, true);
+    vm.startPrank(bob);
+    asset.approve(address(cdo), 1_000 * UNIT);
+    cdo.depositDuringEpoch(1_000 * UNIT, aa);
+    vm.stopPrank();
+    snap = vm.snapshot();
+    vm.warp(cdo.epochEndDate());
+    deal(address(asset), borrower, 10_000 * UNIT, true);
+    vm.prank(borrower);
+    asset.approve(address(cdo), type(uint256).max);
+    vm.prank(manager);
+    cdo.stopEpochWithDuration(10e18, 0, 365 days, 0);
+    uint256 fullActiveBasis = cdo.lastNAVAA();
+    assertTrue(vm.revertTo(snap));
+
+    vm.warp(cdo.epochEndDate());
+    deal(address(asset), borrower, 10_000 * UNIT, true);
+    vm.prank(borrower);
+    asset.approve(address(cdo), type(uint256).max);
+    vm.prank(manager);
+    cdo.stopEpochWithDuration(10e18, 0, 365 days, fullActiveBasis);
+    assertFalse(cdo.defaulted());
+    assertEq(cdo.lastNAVAA(), 0, "exact full active loss did not wipe AA");
+    assertEq(cdo.priceAA(), 0, "exact full active loss did not zero AA price");
+    assertEq(strategy.balanceOf(address(cdo)), cdo.unclaimedFees(), "carried fees lost backing");
+  }
+
+  /// @notice Multi-tranche (including wiped BB or BB-enabled), APR-zero, and BB-target mid-epoch deposits revert.
+  function test_midEpochDepositRejectedForMultiTrancheApr0AndBB() public {
+    // 1) Sherlock #11 primary PoC: 20M AA + 5M BB with AYS off (with BB enabled or disabled).
+    _deploy(false, 70000, 20_000_000 * UNIT, 5_000_000 * UNIT);
+    _start();
+    vm.warp(cdo.epochEndDate() - 1 days);
+    address aa = cdo.AATranche();
+    deal(address(asset), bob, 5_000_000 * UNIT, true);
+    vm.startPrank(bob);
+    asset.approve(address(cdo), 5_000_000 * UNIT);
+    vm.expectRevert(NotAllowed.selector);
+    cdo.depositDuringEpoch(5_000_000 * UNIT, aa);
+    vm.stopPrank();
+    vm.prank(owner);
+    cdo.setBBDepositEnabled(false);
+    vm.prank(bob);
+    vm.expectRevert(NotAllowed.selector);
+    cdo.depositDuringEpoch(5_000_000 * UNIT, aa);
+
+    // 2) Sherlock #11 MIN_LIQUIDITY PoC: AA holding only 1,000 dead shares alongside 10M BB.
+    _deploy(false, 70000, 1000 * UNIT, 10_000_000 * UNIT);
+    aa = cdo.AATranche();
+    vm.prank(alice);
+    cdo.requestWithdraw(0, aa);
+    _start();
+    vm.warp(cdo.epochEndDate() - 1 days);
+    deal(address(asset), bob, 100_000 * UNIT, true);
+    vm.startPrank(bob);
+    asset.approve(address(cdo), 100_000 * UNIT);
+    vm.expectRevert(NotAllowed.selector);
+    cdo.depositDuringEpoch(100_000 * UNIT, aa);
+    vm.stopPrank();
+
+    // 3) Wiped BB tranche with BB deposits disabled still has BB supply and must reject mid-epoch deposits.
+    _deploy(false, 70000, 1000 * UNIT, 100 * UNIT);
+    aa = cdo.AATranche();
+    vm.prank(owner);
+    cdo.setFeeParams(owner, 0, 0, 0);
+    _start();
+    vm.warp(cdo.epochEndDate());
+    vm.prank(manager);
+    cdo.stopEpochWithDuration(10e18, 0, 365 days, 100 * UNIT);
+    assertEq(cdo.lastNAVBB(), 0);
+    assertGt(ERC20(cdo.BBTranche()).totalSupply(), 0);
+    vm.startPrank(owner);
+    cdo.setBBDepositEnabled(false);
+    cdo.restoreOperations();
+    vm.stopPrank();
+    _start();
+    vm.warp(block.timestamp + 1 days);
+    deal(address(asset), bob, 100 * UNIT, true);
+    vm.startPrank(bob);
+    asset.approve(address(cdo), 100 * UNIT);
+    vm.expectRevert(NotAllowed.selector);
+    cdo.depositDuringEpoch(100 * UNIT, aa);
+    vm.stopPrank();
+
+    // 4) AA-only vault with BB deposits enabled or APR zero or BB tranche target rejects mid-epoch deposits.
+    _deploy(false, 100000, 1000 * UNIT, 0);
+    aa = cdo.AATranche();
+    address bb = cdo.BBTranche();
+    vm.prank(owner);
+    cdo.setBBDepositEnabled(true);
+    _start();
+    vm.warp(block.timestamp + 1 days);
+    deal(address(asset), bob, 100 * UNIT, true);
+    vm.startPrank(bob);
+    asset.approve(address(cdo), 100 * UNIT);
+    vm.expectRevert(NotAllowed.selector);
+    cdo.depositDuringEpoch(100 * UNIT, aa);
+    vm.stopPrank();
+    vm.prank(owner);
+    cdo.setBBDepositEnabled(false);
+    vm.prank(bob);
+    vm.expectRevert(NotAllowed.selector);
+    cdo.depositDuringEpoch(100 * UNIT, bb);
+
+    _deploy(false, 100000, 1000 * UNIT, 0);
+    aa = cdo.AATranche();
+    vm.prank(manager);
+    strategy.setAprs(0, 0);
+    _start();
+    vm.warp(block.timestamp + 1 days);
+    deal(address(asset), bob, 100 * UNIT, true);
+    vm.startPrank(bob);
+    asset.approve(address(cdo), 100 * UNIT);
+    vm.expectRevert(NotAllowed.selector);
+    cdo.depositDuringEpoch(100 * UNIT, aa);
+    vm.stopPrank();
+  }
+
+  /// @notice Multi-tranche and BB-enabled vaults continue waiving active interest on explicit-loss stops.
+  function test_nonSingleTrancheLossStopStillWaivesActiveInterest() public {
+    _deploy(false, 70000, 20_000_000 * UNIT, 5_000_000 * UNIT);
+    vm.prank(owner);
+    cdo.setFeeParams(owner, 0, 0, 0);
+    _start();
+    vm.warp(cdo.epochEndDate());
+    vm.prank(manager);
+    cdo.stopEpochWithDuration(10e18, 0, 365 days, 1_000_000 * UNIT);
+    assertFalse(cdo.defaulted());
+    assertEq(cdo.lastEpochInterest(), 0);
+    assertEq(cdo.lastNAVAA(), 20_000_000 * UNIT);
+    assertEq(cdo.lastNAVBB(), 4_000_000 * UNIT);
+  }
+
+  /// @notice AA-only fixed-rate vaults reject below-quote overrides while allowing higher overrides pro rata.
+  /// @param minted Whether active interest is minted instead of paid in cash.
+  function testFuzz_singleTrancheInterestOverrideFloorAndHigherBonus(bool minted) public {
+    _deploy(false, 100000, 20_000_000 * UNIT, 0);
+    vm.startPrank(owner);
+    cdo.setFeeParams(owner, 10000, 0, 0);
+    cdo.setIsInterestMinted(minted);
+    vm.stopPrank();
+    vm.prank(manager);
+    cdo.setEpochParams(30 days, 5 days);
+    vm.prank(manager);
+    strategy.setAprsWithBuffer(10e18, 30 days, 5 days);
+
+    address aa = cdo.AATranche();
+    uint256 oldShares = IERC20Detailed(aa).balanceOf(alice);
+    _start();
+
+    vm.warp(cdo.epochEndDate() - 1 days);
+    uint256 entrantDeposit = 5_000_000 * UNIT;
+    deal(address(asset), bob, entrantDeposit, true);
+    vm.startPrank(bob);
+    asset.approve(address(cdo), entrantDeposit);
+    uint256 newShares = cdo.depositDuringEpoch(entrantDeposit, aa);
+    vm.stopPrank();
+
+    uint256 quoted = cdo.expectedEpochInterest();
+    vm.warp(cdo.epochEndDate());
+    deal(address(asset), borrower, 1_000_000 * UNIT, true);
+    vm.prank(borrower);
+    asset.approve(address(cdo), type(uint256).max);
+
+    // Below-quote overrides are rejected on single-tranche fixed-rate vaults.
+    vm.prank(manager);
+    vm.expectRevert(NotAllowed.selector);
+    cdo.stopEpoch(10e18, 2);
+    vm.prank(manager);
+    vm.expectRevert(NotAllowed.selector);
+    cdo.stopEpoch(10e18, quoted - 1);
+
+    // Measure exact quoted baseline settlement first.
+    uint256 snap = vm.snapshot();
+    vm.prank(manager);
+    cdo.stopEpoch(10e18, 0);
+    uint256 quotedNav = cdo.lastNAVAA();
+    uint256 quotedSupply = IERC20Detailed(aa).totalSupply();
+    uint256 quotedOld = oldShares * quotedNav / quotedSupply;
+    uint256 quotedNew = newShares * quotedNav / quotedSupply;
+    assertTrue(vm.revertTo(snap));
+
+    // Higher override succeeds, preserves APR, and distributes the extra net yield pro rata.
+    uint256 bonus = 50_000 * UNIT;
+    vm.prank(manager);
+    cdo.stopEpoch(10e18, quoted + bonus);
+    assertFalse(cdo.defaulted());
+    assertEq(strategy.unscaledApr(), 10e18);
+    assertEq(cdo.lastEpochInterest(), (quoted + bonus) - (quoted + bonus) * 10000 / 100000);
+    uint256 actualNav = cdo.lastNAVAA();
+    uint256 actualSupply = IERC20Detailed(aa).totalSupply();
+    uint256 actualOld = oldShares * actualNav / actualSupply;
+    uint256 actualNew = newShares * actualNav / actualSupply;
+    assertGt(actualOld, quotedOld, "incumbents should share higher override upside");
+    assertGt(actualNew, quotedNew, "entrant should share higher override upside without principal loss");
+    assertGt(actualNew, entrantDeposit, "entrant principal must be preserved");
+
+    // Multi-tranche vaults (where mid-epoch deposits are disabled) still allow below-quote overrides.
+    _deploy(false, 70000, 1_000 * UNIT, 1_000 * UNIT);
+    vm.prank(owner);
+    cdo.setFeeParams(owner, 0, 0, 0);
+    _start();
+    uint256 multiQuoted = cdo.expectedEpochInterest();
+    vm.warp(cdo.epochEndDate());
+    deal(address(asset), borrower, multiQuoted, true);
+    vm.prank(borrower);
+    asset.approve(address(cdo), multiQuoted);
+    vm.prank(manager);
+    cdo.stopEpoch(10e18, multiQuoted / 2);
+    assertFalse(cdo.defaulted());
+    assertEq(cdo.lastEpochInterest(), multiQuoted / 2);
   }
 }
 

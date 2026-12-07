@@ -22,6 +22,8 @@ interface IIdleCDOEpochVariant {
   function lastNAVBB() external view returns (uint256);
   function trancheAPRSplitRatio() external view returns (uint256);
   function defaulted() external view returns (bool);
+  function unclaimedFees() external view returns (uint256);
+  function openingUnclaimedFees() external view returns (uint256);
 }
 
 error NotAllowed();
@@ -464,8 +466,8 @@ contract IdleCreditVault is
 
   /// @notice Calculate the active basis used to split a successful stop-epoch loss.
   /// @dev Minted fee shares remain backed by CDO-held strategy tokens and therefore join the
-  /// active-side loss. Cash mode mirrors CDO accounting: management fees are already accrued,
-  /// then performance fees apply only to gain above the last saved AA plus BB NAV.
+  /// active-side loss. Cash mode mirrors CDO settlement: management fees are already accrued,
+  /// then performance fees apply to active interest net of all management fees booked this epoch.
   /// @param _cdo epoch CDO interface
   /// @return activeBasis active strategy-token basis participating in the loss
   function _lossActiveBasis(IIdleCDOEpochVariant _cdo) internal view returns (uint256 activeBasis) {
@@ -474,16 +476,17 @@ contract IdleCreditVault is
       // balance plus gross minted interest participates on the active side.
       return balanceOf(idleCDO) + _cdo.expectedEpochInterest();
     }
-    uint256 activeBasisBeforePerfFee = _cdo.getContractValue();
+    activeBasis = _cdo.getContractValue();
     uint256 expectedInterest = _cdo.expectedEpochInterest();
     uint256 pendingFees = _cdo.pendingWithdrawFees();
     if (expectedInterest > pendingFees) {
-      activeBasisBeforePerfFee += expectedInterest - pendingFees;
+      uint256 activeInterest = expectedInterest - pendingFees;
+      uint256 epochFees = _cdo.unclaimedFees() - _cdo.openingUnclaimedFees();
+      if (activeInterest > epochFees) {
+        activeInterest -= (activeInterest - epochFees) * _cdo.fee() / FULL_ALLOC;
+      }
+      activeBasis += activeInterest;
     }
-    uint256 savedNAV = _cdo.lastNAVAA() + _cdo.lastNAVBB();
-    activeBasis = activeBasisBeforePerfFee > savedNAV ? 
-      activeBasisBeforePerfFee - ((activeBasisBeforePerfFee - savedNAV) * _cdo.fee() / FULL_ALLOC) : 
-      activeBasisBeforePerfFee;
   }
 
   /// @notice compute and apply APR=0 epoch deltas for stopEpoch
