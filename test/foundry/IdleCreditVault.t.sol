@@ -18,7 +18,7 @@ import {IdleCreditVaultImpliedPrice} from "../../contracts/IdleCreditVaultImplie
 import {TranchesChainlinkOracle} from "../../contracts/strategies/morpho/TranchesChainlinkOracle.sol";
 import {IERC20Detailed} from "../../contracts/interfaces/IERC20Detailed.sol";
 import {IKeyring} from "../../contracts/interfaces/keyring/IKeyring.sol";
-import {KeyringIdleWhitelist} from "../../contracts/KeyringIdleWhitelist.sol";
+import {KeyringIdleWhitelist, RedStoneSanctionsOracle} from "../../contracts/KeyringIdleWhitelist.sol";
 
 error NotAllowed();
 error NotAuthorized();
@@ -10206,6 +10206,46 @@ contract CreditVaultManagementFeeAllocationTest is Test {
 
 contract TestKeyringIdleWhitelist is Test {
   uint256 internal constant KEYRING_POLICY = 4;
+  // RedStone lists this wallet at the pinned mainnet fork block.
+  address internal constant SANCTIONS_ORACLE = 0x574Ad490fE8087B580DB227a8Ca7EfB7C19Dc8C4;
+  address internal constant SANCTIONED_WALLET = 0x0004A76E39d33EDfeAc7FC3c8d3994f54428a0be;
+
+  /// @notice A listed wallet is denied on both eligibility paths. Unlisted wallets retain their
+  /// existing decisions, and a zero oracle still admits the listed wallet.
+  function testKeyringSanctionsScreening() external {
+    KeyringIdleWhitelist unscreened = _deployAdapter(SANCTIONED_WALLET);
+    KeyringIdleWhitelist screened = new KeyringIdleWhitelist(unscreened.keyring(), address(this), SANCTIONS_ORACLE);
+    RedStoneSanctionsOracle oracle = RedStoneSanctionsOracle(SANCTIONS_ORACLE);
+    assertTrue(oracle.isSanctioned(SANCTIONED_WALLET), "RedStone fixture is unlisted");
+    assertEq(unscreened.sanctionsOracle(), address(0));
+
+    // The upstream whitelist grants access, so only RedStone denies the listed wallet.
+    assertTrue(unscreened.checkCredential(KEYRING_POLICY, SANCTIONED_WALLET), "unscreened listed wallet denied");
+    assertFalse(screened.checkCredential(KEYRING_POLICY, SANCTIONED_WALLET), "listed credentialed wallet allowed");
+    screened.setWhitelistStatus(SANCTIONED_WALLET, true);
+    assertTrue(screened.whitelist(SANCTIONED_WALLET));
+    assertFalse(screened.checkCredential(KEYRING_POLICY, SANCTIONED_WALLET), "listed whitelisted wallet allowed");
+
+    address credentialed = makeAddr("unlisted credentialed lender");
+    address granted = makeAddr("unlisted whitelisted lender");
+    address outsider = makeAddr("unlisted uncredentialed lender");
+    assertFalse(oracle.isSanctioned(credentialed));
+    assertFalse(oracle.isSanctioned(granted));
+    assertFalse(oracle.isSanctioned(outsider));
+
+    KeyringIdleWhitelist legacy = KeyringIdleWhitelist(unscreened.keyring());
+    vm.prank(legacy.admin());
+    legacy.setWhitelistStatus(credentialed, true);
+    screened.setWhitelistStatus(granted, true);
+    unscreened.setWhitelistStatus(granted, true);
+
+    assertTrue(unscreened.checkCredential(KEYRING_POLICY, credentialed));
+    assertTrue(screened.checkCredential(KEYRING_POLICY, credentialed), "unlisted credentialed lender denied");
+    assertTrue(unscreened.checkCredential(KEYRING_POLICY, granted));
+    assertTrue(screened.checkCredential(KEYRING_POLICY, granted), "unlisted whitelisted lender denied");
+    assertFalse(unscreened.checkCredential(KEYRING_POLICY, outsider));
+    assertFalse(screened.checkCredential(KEYRING_POLICY, outsider), "unlisted outsider allowed");
+  }
 
   /// @notice Blacklisting revokes a stored grant and overrides a valid underlying credential.
   function testKeyringBlacklistRevokesWhitelist() external {
@@ -10252,12 +10292,13 @@ contract TestKeyringIdleWhitelist is Test {
   }
 
   /// @dev Selects the mainnet fork for this test and grants the lender access through the deployed whitelist.
+  /// The returned adapter has no sanctions oracle.
   /// @param credentialed The lender to authorize in the underlying whitelist.
   function _deployAdapter(address credentialed) private returns (KeyringIdleWhitelist) {
     vm.createSelectFork("mainnet", 26_290_277);
     KeyringIdleWhitelist legacy = KeyringIdleWhitelist(0x6a6A91c7c7C05f9f6B8bC9F6e5eA231e460450e3);
     vm.prank(legacy.admin());
     legacy.setWhitelistStatus(credentialed, true);
-    return new KeyringIdleWhitelist(address(legacy), address(this));
+    return new KeyringIdleWhitelist(address(legacy), address(this), address(0));
   }
 }

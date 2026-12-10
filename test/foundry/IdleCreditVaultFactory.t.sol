@@ -155,6 +155,9 @@ contract IdleCreditVaultFactoryTest is Test {
   address internal constant LIVE_CREDIT_VAULT = 0x433D5B175148dA32Ffe1e1A37a939E1b7e79be4d;
   address internal constant LIVE_CREDIT_VAULT_STRATEGY = 0x17E9Ab2992dfecBe779a06A92a6cDB9fE6aEeEf3;
   address internal constant MAINNET_DAI = 0x6B175474E89094C44Da98b954EedeAC495271d0F;
+  // RedStone lists this wallet at the pinned mainnet fork block.
+  address internal constant MAINNET_SANCTIONS_LIST = 0x574Ad490fE8087B580DB227a8Ca7EfB7C19Dc8C4;
+  address internal constant MAINNET_SANCTIONED_WALLET = 0x0004A76E39d33EDfeAc7FC3c8d3994f54428a0be;
 
   event SubscriptionPaid(address indexed wallet, uint256 months, uint256 amount, uint256 paidUntil);
 
@@ -666,8 +669,10 @@ contract IdleCreditVaultFactoryTest is Test {
     );
   }
 
+  /// @notice The factory wires the ancillary contracts on Base and disables sanctions screening.
   function testDeployCreditVaultWiresAncillaryContracts() external {
-    vm.warp(100 days);
+    vm.createSelectFork("base", 53_194_953);
+    assertEq(block.chainid, 8453);
 
     MockFactoryERC20 underlying = new MockFactoryERC20("Mock USDC", "mUSDC", 6);
     MockFactoryKeyring keyring = new MockFactoryKeyring();
@@ -703,6 +708,7 @@ contract IdleCreditVaultFactoryTest is Test {
     assertEq(cv.keyring(), deployment.keyringWhitelist, "deployed keyring");
     assertEq(keyringWhitelist.keyring(), address(keyring), "keyring contract");
     assertEq(keyringWhitelist.admin(), manager, "keyring admin");
+    assertEq(keyringWhitelist.sanctionsOracle(), address(0), "factory whitelist screens sanctions");
     assertTrue(keyringWhitelist.whitelist(deployment.queue), "queue whitelisted");
     assertEq(IdleCDOEpochVariantPrefunded(deployment.cv).epochQueue(), deployment.queue, "prefunded queue");
     assertEq(queue.prefundedDepositWindow(), 2 days, "prefunded window");
@@ -927,6 +933,44 @@ contract IdleCreditVaultFactoryTest is Test {
     assertEq(queue.owner(), owner, "queue owner");
     assertEq(queue.prefundedDepositWindow(), 0, "normal queue");
     assertTrue(keyringWhitelist.whitelist(deployment.queue), "queue whitelisted");
+  }
+
+  /// @notice On a mainnet fork, the factory-created whitelist denies a RedStone-listed wallet and
+  /// allows an unlisted wallet with the same grant to deposit.
+  function testSanctionedWalletCannotDepositOnMainnetFork() external {
+    vm.createSelectFork("mainnet", 26_290_277);
+    assertEq(block.chainid, 1);
+    IERC20 underlying = IERC20(MAINNET_DAI);
+    IdleCreditVaultFactory.AncillaryParams memory ancillaryParams;
+    ancillaryParams.keyring = 0xb0B5E2176E10B12d70e60E3a68738298A7DFe666;
+    AncillaryDeployment memory deployment = _deployCreditVaultWithConfig(
+      _deployFactory(), underlying, address(new IdleCDOEpochVariant()), _makeCreditVaultParams(creatorFeeReceiver), ancillaryParams
+    );
+    IdleCDOEpochVariant cv = IdleCDOEpochVariant(deployment.cv);
+    KeyringIdleWhitelist list = KeyringIdleWhitelist(deployment.keyringWhitelist);
+    assertEq(cv.keyring(), address(list), "factory whitelist not wired");
+
+    address cleanWallet = makeAddr("cleanWallet");
+    vm.startPrank(manager);
+    list.setWhitelistStatus(MAINNET_SANCTIONED_WALLET, true);
+    list.setWhitelistStatus(cleanWallet, true);
+    vm.stopPrank();
+    assertTrue(list.whitelist(MAINNET_SANCTIONED_WALLET), "listed wallet lacks admin grant");
+
+    uint256 amount = 1_000e18;
+    deal(address(underlying), MAINNET_SANCTIONED_WALLET, amount);
+    vm.startPrank(MAINNET_SANCTIONED_WALLET);
+    underlying.approve(address(cv), amount);
+    vm.expectRevert(NOT_ALLOWED);
+    cv.depositAA(amount);
+    vm.stopPrank();
+
+    assertEq(list.sanctionsOracle(), MAINNET_SANCTIONS_LIST, "factory whitelist sanctions oracle");
+    deal(address(underlying), cleanWallet, amount);
+    vm.startPrank(cleanWallet);
+    underlying.approve(address(cv), amount);
+    assertGt(cv.depositAA(amount), 0, "unlisted wallet received no tranche tokens");
+    vm.stopPrank();
   }
 
   function testDeployCreditVaultSetsOwnerAsWriteOffFeeReceiver() external {
@@ -1448,7 +1492,7 @@ contract IdleCreditVaultFactoryTest is Test {
 
   function _deployCreditVaultWithConfig(
     IdleCreditVaultFactory factory,
-    MockFactoryERC20 underlying,
+    IERC20 underlying,
     address cdoImplementation,
     IdleCreditVaultFactory.CreditVaultParams memory cvParams,
     IdleCreditVaultFactory.AncillaryParams memory ancillaryParams

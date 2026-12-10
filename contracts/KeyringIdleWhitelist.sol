@@ -17,8 +17,20 @@ interface Keyring {
 }
 
 /**
+ * @title RedStone sanctions registry read interface
+ */
+interface RedStoneSanctionsOracle {
+  /**
+   * @notice Checks whether an address is on the sanctions list.
+   * @param addr The address to check.
+   * @return bool True if the address is sanctioned.
+   */
+  function isSanctioned(address addr) external view returns (bool);
+}
+
+/**
  * @title KeyringIdleWhitelist
- * @dev Denies locally blacklisted entities before checking the administrative whitelist or Keyring credentials.
+ * @dev Denies sanctioned and locally blacklisted entities before checking the administrative whitelist or Keyring credentials.
  */
 contract KeyringIdleWhitelist {
   /* ERRORS */
@@ -62,28 +74,36 @@ contract KeyringIdleWhitelist {
   /// @notice Tracks entities denied by the local admin.
   mapping(address => bool) public blacklist;
 
+  /// @notice Sanctions oracle queried during credential checks. The zero address disables screening.
+  address public immutable sanctionsOracle;
+
   /* CONSTRUCTOR */
 
   /**
-   * @notice Initializes the adapter with the Keyring contract address and admin.
+   * @notice Initializes the adapter with the Keyring contract address, admin and optional sanctions oracle.
    * @param keyring_ The address of the Keyring contract.
    * @param admin_ The initial administrator.
+   * @param sanctionsOracle_ The sanctions oracle, or the zero address to disable sanctions screening.
    */
-  constructor(address keyring_, address admin_) {
+  constructor(address keyring_, address admin_, address sanctionsOracle_) {
     keyring = keyring_;
     admin = admin_;
+    sanctionsOracle = sanctionsOracle_;
   }
 
   /* FUNCTIONS */
 
   /**
-   * @notice Checks whether an entity outside the local blacklist is whitelisted or meets a policy's credentials.
+   * @notice Checks whether an entity that is neither blacklisted nor sanctioned is whitelisted or meets a policy's credentials.
    * @param policyId The ID of the policy to check against.
    * @param entity The address of the entity being checked.
    * @return bool Whether the entity is eligible for the policy.
+   * @dev A sanctioned entity is denied even when whitelisted. The oracle's answer is used as is, without a freshness check.
    */
   function checkCredential(uint256 policyId, address entity) external view returns(bool) {
-    return !blacklist[entity] && (whitelist[entity] || Keyring(keyring).checkCredential(policyId, entity));
+    return !blacklist[entity] &&
+      (sanctionsOracle == address(0) || !RedStoneSanctionsOracle(sanctionsOracle).isSanctioned(entity)) &&
+      (whitelist[entity] || Keyring(keyring).checkCredential(policyId, entity));
   }
 
   /**
