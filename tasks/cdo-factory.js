@@ -177,6 +177,9 @@ const getRuntimeChainId = async (_hre) => {
   return Number(chainId);
 };
 
+const getKeyringSanctionsOracle = (chainId) =>
+  chainId === 1 ? '0x574Ad490fE8087B580DB227a8Ca7EfB7C19Dc8C4' : addr0;
+
 const getNetworkCDOs = (_hre) => {
   const isMatic = _hre.network.name == 'matic' || _hre.network.config.chainId == 137;
   const isPolygonZK = _hre.network.name == 'polygonzk' || _hre.network.config.chainId == 1101;
@@ -2816,9 +2819,8 @@ task("upgrade-cv-factory", "Deploy and propose a credit vault factory upgrade th
  */
 task("deploy-keyring-whitelist", "Deploy KeyringIdleWhitelist")
   .addOptionalParam('owner', 'Whitelist admin; defaults to the deployer')
-  .setAction(async (args) => {
-    // Run compile task
-    await run('compile', { concurrency: 1 });
+  .setAction(async (args, _hre) => {
+    await _hre.run('compile', { concurrency: 1 });
 
     // Get signer
     const signer = await helpers.getSigner();
@@ -2827,16 +2829,16 @@ task("deploy-keyring-whitelist", "Deploy KeyringIdleWhitelist")
     console.log(`Deploying KeyringIdleWhitelist with ${addr}`);
     console.log()
 
-    const networkContracts = getNetworkContracts(hre);
-    const keyringAddress = networkContracts.keyring;
+    const { chainId } = await _hre.ethers.provider.getNetwork();
+    const keyringAddress = getNetworkContracts(_hre).keyring;
     const owner = args.owner || addr;
     if (!hasAddress(keyringAddress)) throw new Error('Invalid configured Keyring address');
     if (!hasAddress(owner)) throw new Error('Invalid whitelist admin address');
 
     console.log(`Whitelist admin: ${owner}`);
     console.log(`Keyring address: ${keyringAddress}`);
-    const contract = await helpers.deployContract('KeyringIdleWhitelist', 
-      [keyringAddress, owner],
+    const contract = await helpers.deployContract('KeyringIdleWhitelist',
+      [keyringAddress, owner, getKeyringSanctionsOracle(chainId)],
       signer
     );
 
@@ -2969,7 +2971,7 @@ task("deploy-cv-infra", "Deploy credit vault blueprints and factory")
       await _hre.run('verify:verify', {
         address: keyringWhitelist,
         contract: 'contracts/KeyringIdleWhitelist.sol:KeyringIdleWhitelist',
-        constructorArguments: [config.keyring, deployer],
+        constructorArguments: [config.keyring, deployer, getKeyringSanctionsOracle(chainId)],
       });
     }
     return result;

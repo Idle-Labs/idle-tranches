@@ -19,6 +19,7 @@ contract IdleCreditVaultFactory is Initializable {
 
   uint256 public constant FULL_ALLOC = 100_000;
   uint256 public constant DEFAULT_FEE_SPLIT = 0;
+  address private constant MAINNET_REDSTONE_SANCTIONS_ORACLE = 0x574Ad490fE8087B580DB227a8Ca7EfB7C19Dc8C4;
   /// @notice Deployment allowance that is never decremented.
   uint256 public constant UNLIMITED_DEPLOYMENTS = type(uint256).max;
   /// @notice Pareto deployer wallet authorized to manage deployment permissions alongside treasury.
@@ -265,7 +266,8 @@ contract IdleCreditVaultFactory is Initializable {
   function _deployKeyring(AncillaryParams memory ancillaryParams) internal returns (address) {
     if (ancillaryParams.keyring == address(0)) return address(0);
 
-    KeyringIdleWhitelist keyringWhitelist = new KeyringIdleWhitelist(ancillaryParams.keyring, address(this));
+    address sanctionsOracle = block.chainid == 1 ? MAINNET_REDSTONE_SANCTIONS_ORACLE : address(0);
+    KeyringIdleWhitelist keyringWhitelist = new KeyringIdleWhitelist(ancillaryParams.keyring, address(this), sanctionsOracle);
     return address(keyringWhitelist);
   }
 
