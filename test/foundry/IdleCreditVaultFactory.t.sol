@@ -710,6 +710,10 @@ contract IdleCreditVaultFactoryTest is Test {
     assertEq(keyringWhitelist.admin(), manager, "keyring admin");
     assertEq(keyringWhitelist.sanctionsOracle(), address(0), "factory whitelist screens sanctions");
     assertTrue(keyringWhitelist.whitelist(deployment.queue), "queue whitelisted");
+
+    vm.prank(manager);
+    keyringWhitelist.setWhitelistStatus(MAINNET_SANCTIONED_WALLET, true);
+    assertTrue(cv.isWalletAllowed(MAINNET_SANCTIONED_WALLET), "Base whitelist denies granted wallet");
     assertEq(IdleCDOEpochVariantPrefunded(deployment.cv).epochQueue(), deployment.queue, "prefunded queue");
     assertEq(queue.prefundedDepositWindow(), 2 days, "prefunded window");
     assertEq(writeOffEscrow.idleCDOEpoch(), deployment.cv, "write-off cdo");

@@ -118,6 +118,8 @@ The binding lives in the proxy's existing `idleCDO` storage slot, and a plain `P
 
 ## Keyring whitelist sanctions screening
 
-The factory and the `deploy-keyring-whitelist` task configure new Keyring whitelists with the RedStone sanctions registry at `0x574Ad490fE8087B580DB227a8Ca7EfB7C19Dc8C4` on Ethereum mainnet (chain ID 1). On other chains, they pass the zero address to disable screening. The third constructor argument is immutable and readable through `sanctionsOracle()`. [Ethereum sanctions registry](https://etherscan.io/address/0x574Ad490fE8087B580DB227a8Ca7EfB7C19Dc8C4#readProxyContract)
+New `KeyringIdleWhitelist` instances automatically use the RedStone sanctions registry at `0x574Ad490fE8087B580DB227a8Ca7EfB7C19Dc8C4` on Ethereum mainnet (chain ID 1). On other chains, the constructor stores the zero address and skips screening. The immutable address is readable through `sanctionsOracle()`. Both factory and standalone deployments use the existing two-argument constructor. [RedStone integration](https://docs.redstone.finance/docs/stage1-market-data/sanctions-oracle/#integration)
+
+The factory implementation embeds the whitelist creation code. An existing factory proxy needs an implementation compiled with the updated whitelist to enable screening for its future Ethereum deployments.
 
 `checkCredential(policyId, wallet)` denies a wallet when RedStone's `isSanctioned(address) returns (bool)` lookup returns `true`, even if the wallet is on the admin whitelist or holds a Keyring credential. The vault uses this result for its Keyring eligibility check. For an unsanctioned wallet, the existing blacklist, admin whitelist, and Keyring rules determine eligibility. The whitelist uses the registry's answer without a freshness check and propagates any revert from the lookup.

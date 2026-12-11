@@ -60,6 +60,8 @@ contract KeyringIdleWhitelist {
    */
   event AdminChange(address indexed oldAdmin, address indexed newAdmin);
 
+  address private constant MAINNET_REDSTONE_SANCTIONS_ORACLE = 0x574Ad490fE8087B580DB227a8Ca7EfB7C19Dc8C4;
+
   /* STATE VARIABLES */
 
   /// @notice The address of the deployed Keyring contract.
@@ -74,21 +76,20 @@ contract KeyringIdleWhitelist {
   /// @notice Tracks entities denied by the local admin.
   mapping(address => bool) public blacklist;
 
-  /// @notice Sanctions oracle queried during credential checks. The zero address disables screening.
+  /// @notice RedStone registry on Ethereum mainnet. The zero address disables screening on other chains.
   address public immutable sanctionsOracle;
 
   /* CONSTRUCTOR */
 
   /**
-   * @notice Initializes the adapter with the Keyring contract address, admin and optional sanctions oracle.
+   * @notice Initializes the adapter and automatically enables RedStone screening on Ethereum mainnet.
    * @param keyring_ The address of the Keyring contract.
    * @param admin_ The initial administrator.
-   * @param sanctionsOracle_ The sanctions oracle, or the zero address to disable sanctions screening.
    */
-  constructor(address keyring_, address admin_, address sanctionsOracle_) {
+  constructor(address keyring_, address admin_) {
     keyring = keyring_;
     admin = admin_;
-    sanctionsOracle = sanctionsOracle_;
+    sanctionsOracle = block.chainid == 1 ? MAINNET_REDSTONE_SANCTIONS_ORACLE : address(0);
   }
 
   /* FUNCTIONS */
