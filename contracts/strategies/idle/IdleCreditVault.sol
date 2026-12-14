@@ -22,6 +22,8 @@ interface IIdleCDOEpochVariant {
   function lastNAVBB() external view returns (uint256);
   function trancheAPRSplitRatio() external view returns (uint256);
   function defaulted() external view returns (bool);
+  function unclaimedFees() external view returns (uint256);
+  function openingUnclaimedFees() external view returns (uint256);
 }
 
 error NotAllowed();
@@ -206,29 +208,32 @@ contract IdleCreditVault is
   function setAprs(uint256 _unscaledApr, uint256 _apr) external {
     unscaledApr = _unscaledApr;
     // here we also check that msg.sender is allowed
-    setApr(_apr);
+    _setApr(_apr);
   }
 
   /// @notice set both the unscaled APR and APR scaled by epoch plus buffer duration.
-  /// @dev only CDO and manager can set the APR through `setApr`.
+  /// @dev only CDO and manager can set the APR through `_setApr`.
   /// @param _unscaledApr unscaled APR
   /// @param _duration epoch duration
   /// @param _buffer buffer duration
   function setAprsWithBuffer(uint256 _unscaledApr, uint256 _duration, uint256 _buffer) external {
     unscaledApr = _unscaledApr;
-    setApr(_duration == 0 ? _unscaledApr : _unscaledApr * (_duration + _buffer) / _duration);
+    _setApr(_duration == 0 ? _unscaledApr : _unscaledApr * (_duration + _buffer) / _duration);
   }
 
-  /// @notice set the fixed apr
-  /// @dev only cdo and manager can set the apr. If manager manually set apr from 
-  /// here it will not be scaled to include the buffer period
-  function setApr(uint256 _apr) public {
+  /// @notice Validate and store the scaled APR after a paired setter updates the unscaled APR.
+  /// @param _apr scaled APR
+  function _setApr(uint256 _apr) internal {
     address _cdo = idleCDO;
 
     // if cdo is not yet set we skip the check (this can happen only during the setup)
     if (_cdo != address(0)) {
       if (msg.sender != _cdo && msg.sender != manager) revert NotAllowed();
+      // Managers cannot change a running epoch's APR; the CDO can still set the next APR during settlement.
+      if (msg.sender != _cdo && IIdleCDOEpochVariant(_cdo).isEpochRunning()) revert NotAllowed();
     }
+    // APR-zero receipts must settle their share of realized interest before switching to a fixed rate.
+    if (unscaledApr != 0 && apr0TotalPrincipal != 0) revert NotAllowed();
     uint256 _maxApr = maxApr;
     if (_maxApr != 0 && _apr > _maxApr) revert NotAllowed();
     lastApr = _apr;
@@ -461,8 +466,8 @@ contract IdleCreditVault is
 
   /// @notice Calculate the active basis used to split a successful stop-epoch loss.
   /// @dev Minted fee shares remain backed by CDO-held strategy tokens and therefore join the
-  /// active-side loss. Cash mode mirrors CDO accounting: management fees are already accrued,
-  /// then performance fees apply only to gain above the last saved AA plus BB NAV.
+  /// active-side loss. Cash mode mirrors CDO settlement: management fees are already accrued,
+  /// then performance fees apply to active interest net of all management fees booked this epoch.
   /// @param _cdo epoch CDO interface
   /// @return activeBasis active strategy-token basis participating in the loss
   function _lossActiveBasis(IIdleCDOEpochVariant _cdo) internal view returns (uint256 activeBasis) {
@@ -471,16 +476,17 @@ contract IdleCreditVault is
       // balance plus gross minted interest participates on the active side.
       return balanceOf(idleCDO) + _cdo.expectedEpochInterest();
     }
-    uint256 activeBasisBeforePerfFee = _cdo.getContractValue();
+    activeBasis = _cdo.getContractValue();
     uint256 expectedInterest = _cdo.expectedEpochInterest();
     uint256 pendingFees = _cdo.pendingWithdrawFees();
     if (expectedInterest > pendingFees) {
-      activeBasisBeforePerfFee += expectedInterest - pendingFees;
+      uint256 activeInterest = expectedInterest - pendingFees;
+      uint256 epochFees = _cdo.unclaimedFees() - _cdo.openingUnclaimedFees();
+      if (activeInterest > epochFees) {
+        activeInterest -= (activeInterest - epochFees) * _cdo.fee() / FULL_ALLOC;
+      }
+      activeBasis += activeInterest;
     }
-    uint256 savedNAV = _cdo.lastNAVAA() + _cdo.lastNAVBB();
-    activeBasis = activeBasisBeforePerfFee > savedNAV ? 
-      activeBasisBeforePerfFee - ((activeBasisBeforePerfFee - savedNAV) * _cdo.fee() / FULL_ALLOC) : 
-      activeBasisBeforePerfFee;
   }
 
   /// @notice compute and apply APR=0 epoch deltas for stopEpoch
@@ -488,11 +494,20 @@ contract IdleCreditVault is
   /// @return _expInterest stopEpoch interest after APR0 adjustments
   /// @return _adjPendingWithdrawFees pending withdraw fees after APR0 adjustments
   function prepareStopEpochWithApr0(uint256 _interest) external returns (uint256 _expInterest, uint256 _adjPendingWithdrawFees) {
+    return prepareStopEpochWithApr0(_interest, false);
+  }
+
+  /// @notice Compute and apply APR0 deltas with an explicit interest-resolution flag.
+  /// @param _interest Resolved settlement amount, or legacy stopEpoch override.
+  /// @param _resolved True when the CDO has resolved interest, so zero and one are literal amounts.
+  /// @return _expInterest stopEpoch interest after APR0 adjustments
+  /// @return _adjPendingWithdrawFees pending withdraw fees after APR0 adjustments
+  function prepareStopEpochWithApr0(uint256 _interest, bool _resolved) public returns (uint256 _expInterest, uint256 _adjPendingWithdrawFees) {
     _onlyIdleCDO();
     IIdleCDOEpochVariant _cdo = IIdleCDOEpochVariant(idleCDO);
     uint256 _pendingFees = _cdo.pendingWithdrawFees();
     uint256 _tvl = _cdo.getContractValue();
-    _expInterest = _interest > 1 ? _interest : _cdo.expectedEpochInterest();
+    _expInterest = _resolved || _interest > 1 ? _interest : _cdo.expectedEpochInterest();
     _adjPendingWithdrawFees = _pendingFees;
     // Principal currently waiting for withdraw that was requested while APR was 0,
     // net of the upfront management fee charged at request time.
@@ -508,9 +523,9 @@ contract IdleCreditVault is
     }
 
     uint256 _apr0NetInterest;
-    // APR0 allocation is computed only when stopEpoch receives a real override interest.
-    // _expectedInterest == 1 is the "request all funds back" sentinel and is handled in IdleCDO.
-    if (_expInterest > 1 && _expInterest > _pendingFees) {
+    // Programmable amounts are already resolved, including literal zero/one-unit results.
+    // Non-programmable overrides retain the legacy sentinel handling.
+    if ((_resolved || _expInterest > 1) && _expInterest > _pendingFees) {
       // Remove already booked withdraw fees from the interest base before splitting.
       uint256 _interestNetOfFees = _expInterest - _pendingFees;
       // Total principal used for the pro-rata split:
@@ -652,6 +667,8 @@ contract IdleCreditVault is
   /// @dev Called by the CDO. `_recoverySource` must approve this strategy for `_recoveredAmount`.
   /// `_recoveredAmount` is the exact external recovery to pull; already-held strategy funds
   /// are added separately because they should not be pulled from `_recoverySource` again.
+  /// The recovery price is the reserve divided by the sum of active and participating receipt net claims,
+  /// scaled by `RECOVERY_FULL`. Fee timing and interest allocation can give lenders different net claims.
   /// A zero or subprecision aggregate recovery finalizes at price zero. Active tranche prices are
   /// then zero and pending receipts can be cleared without a payout; any positive reserve too small
   /// to represent at `RECOVERY_FULL` precision remains isolated as recovery dust.
@@ -666,12 +683,8 @@ contract IdleCreditVault is
     if (defaultRecoveryFinalized || !cdo.defaulted()) revert NotAllowed();
     if (_recoveredAmount != 0 && _recoverySource == address(0)) revert NotAllowed();
 
-    // Active holders are still represented by strategy tokens owned by the CDO. Add the
-    // default-epoch net interest so they use the same claim basis as pending redeemers.
-    // Split gross backing by saved NAV and default interest by the configured APR split.
-    // The CDO strategy-token balance is its gross active value before `unclaimedFees`.
-    // Using it directly restores those waived unpaid fees to active recovery basis.
-    uint256 activeBalance = balanceOf(idleCDO);
+    // getContractValue excludes unclaimedFees before the CDO clears them at finalization.
+    uint256 activeBalance = cdo.getContractValue();
     uint256 activeInterest = _defaultActiveInterestBasis(cdo);
     uint256 activeBasis = activeBalance + activeInterest;
     defaultBBNav = _defaultBBBasis(cdo, activeBalance, activeInterest);
@@ -698,6 +711,8 @@ contract IdleCreditVault is
     // _forceUpdateAccounting so tranche prices/virtualPrice expose the crystallized loss.
     uint256 activeFinalNAV = (activeBasis * recoveryPrice) / RECOVERY_FULL;
     defaultBBNav = defaultBBNav * recoveryPrice / RECOVERY_FULL;
+    // Rebalance against the CDO's gross strategy-token balance so post-finalization NAV matches activeFinalNAV.
+    activeBalance = balanceOf(idleCDO);
     if (activeBalance > activeFinalNAV) {
       _burn(idleCDO, activeBalance - activeFinalNAV);
     } else if (activeFinalNAV > activeBalance) {
@@ -729,16 +744,15 @@ contract IdleCreditVault is
     uint256 expectedInterest = _cdo.expectedEpochInterest();
     uint256 pendingFees = _cdo.pendingWithdrawFees();
     if (expectedInterest <= pendingFees) return activeInterest;
-    // Pending redeemers already include their net interest in pendingWithdraws; active LPs need
-    // the same borrower-owed interest basis, net of performance fees, before applying recovery.
+    // pendingWithdraws already includes receipt interest. Deduct the performance fee from active interest.
     activeInterest = expectedInterest - pendingFees;
     activeInterest -= activeInterest * _cdo.fee() / FULL_ALLOC;
   }
 
   /// @notice Calculate BB's active claim basis before applying the default recovery multiplier.
-  /// @dev Gross active backing is split by saved NAV, while interest follows the configured APR split.
+  /// @dev Net active backing is split by saved NAV, while interest follows the configured APR split.
   /// @param _cdo epoch CDO interface
-  /// @param _activeBalance gross active strategy-token backing
+  /// @param _activeBalance net active strategy-token backing (excluding accrued unpaid fees)
   /// @param _activeInterest net active default-epoch interest
   /// @return bbBasis BB's active claim basis before recovery
   function _defaultBBBasis(IIdleCDOEpochVariant _cdo, uint256 _activeBalance, uint256 _activeInterest) internal view returns (uint256 bbBasis) {
@@ -950,17 +964,25 @@ contract IdleCreditVault is
     canTransfer = false;
   }
 
-  /// @notice allow to update whitelisted address
+  /// @notice Bind the strategy to its CDO. The binding can be set only once.
+  /// @dev The bound CDO can mint strategy tokens and receive strategy-held underlying, so a
+  /// nonzero `idleCDO` can never be replaced, not even with the same address. Upgraded proxies
+  /// keep their stored binding.
+  /// @param _cdo address of the CDO
   function setWhitelistedCDO(address _cdo) external onlyOwner {
+    if (idleCDO != address(0)) revert NotAllowed();
     require(_cdo != address(0), "IS_0");
     idleCDO = _cdo;
   }
 
-  /// @notice Emergency method to rescue funds
+  /// @notice Emergency method to rescue tokens other than the underlying
+  /// @dev The underlying backs funded withdraw claims and the default recovery reserve, so it
+  /// can leave the strategy only through the CDO-driven accounting flows.
   /// @param _token address of the token to transfer
   /// @param value amount of `_token` to transfer
   /// @param _to receiver address
   function transferToken(address _token, uint256 value, address _to) external onlyOwner {
+    if (_token == token) revert NotAllowed();
     IERC20Detailed(_token).safeTransfer(_to, value);
   }
 
