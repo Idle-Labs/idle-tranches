@@ -7,6 +7,7 @@ import {IdleCDOEpochVariantPrefunded} from "../../contracts/IdleCDOEpochVariantP
 import {IdleCDOEpochQueue} from "../../contracts/IdleCDOEpochQueue.sol";
 import {IKeyring} from "../../contracts/interfaces/keyring/IKeyring.sol";
 import {IERC20Detailed} from "../../contracts/interfaces/IERC20Detailed.sol";
+import {IProxyAdmin} from "../../contracts/interfaces/IProxyAdmin.sol";
 
 error NotAllowed();
 error EpochNotRunning();
@@ -14,6 +15,8 @@ error Is0();
 
 contract TestIdleCDOEpochQueue is Test {
   using stdStorage for StdStorage;
+
+  event WithdrawClaimTransferred(uint256 indexed epoch, address indexed from, address indexed to, uint256 amount);
 
   uint256 public constant ONE_TRANCHE = 1e18;
   uint256 public constant ONE_TOKEN = 1e6; // vault uses USDC with 6 decimals
@@ -841,6 +844,10 @@ contract TestIdleCDOEpochQueue is Test {
     vm.prank(FASA);
     queue.deleteWithdrawRequest(claimEpoch);
 
+    vm.expectRevert(NotAllowed.selector);
+    vm.prank(FASA);
+    queue.transferWithdrawClaim(claimEpoch, address(this));
+
     uint256 balancePre = underlying.balanceOf(FASA);
     vm.prank(FASA);
     queue.claimWithdrawRequest(claimEpoch);
@@ -1177,6 +1184,189 @@ contract TestIdleCDOEpochQueue is Test {
 
     // epochPendingClaims should be set for next epoch as now the available withdraws are only the normal ones
     assertGt(queue.epochPendingClaims(_epoch), 0, 'pending claims for epoch + 1 is wrong');
+  }
+
+  /// @notice A transfer during the running epoch merges both requests and settles at the final price.
+  function testTransferWithdrawClaim() external {
+    address recipient = makeAddr('recipient');
+    vm.prank(FASA);
+    tranche.transfer(recipient, ONE_TRANCHE);
+    _requestWithdrawWithUser(recipient, ONE_TRANCHE);
+    _requestWithdrawWithUser(FASA, 2 * ONE_TRANCHE);
+    uint256 epoch = strategy.epochNumber() + 1;
+
+    vm.expectEmit(true, true, true, true, address(queue));
+    emit WithdrawClaimTransferred(epoch, FASA, recipient, 2 * ONE_TRANCHE);
+    vm.prank(FASA);
+    queue.transferWithdrawClaim(epoch, recipient);
+    assertEq(queue.userWithdrawalsEpochs(FASA, epoch), 0);
+    assertEq(queue.userWithdrawalsEpochs(recipient, epoch), 3 * ONE_TRANCHE);
+    assertEq(queue.epochPendingWithdrawals(epoch), 3 * ONE_TRANCHE);
+
+    _stopCurrentEpoch();
+    queue.processWithdrawRequests();
+    vm.prank(manager);
+    cdoEpoch.startEpoch();
+    _stopCurrentEpoch();
+    queue.processWithdrawalClaims(epoch);
+    // The funded claim can still be assigned until its holder collects it.
+    vm.prank(recipient);
+    queue.transferWithdrawClaim(epoch, address(this));
+    uint256 beforeClaim = underlying.balanceOf(address(this));
+    queue.claimWithdrawRequest(epoch);
+    assertEq(underlying.balanceOf(address(this)) - beforeClaim, 3 * queue.epochWithdrawPrice(epoch));
+    vm.expectRevert(NotAllowed.selector);
+    queue.transferWithdrawClaim(epoch, recipient);
+  }
+
+  /// @notice Only the recipient can cancel the transferred request and recover its tranche tokens.
+  function testCancelTransferredWithdrawRequestDuringEpoch() external {
+    uint256 epoch = strategy.epochNumber() + 1;
+    _requestWithdrawWithUser(FASA, ONE_TRANCHE);
+    uint256 lenderBalance = tranche.balanceOf(FASA);
+    uint256 recipientBalance = tranche.balanceOf(address(this));
+    vm.startPrank(FASA);
+    queue.transferWithdrawClaim(epoch, address(this));
+    queue.deleteWithdrawRequest(epoch);
+    vm.stopPrank();
+    assertEq(tranche.balanceOf(FASA), lenderBalance);
+    assertEq(queue.epochPendingWithdrawals(epoch), ONE_TRANCHE);
+
+    queue.deleteWithdrawRequest(epoch);
+    assertEq(tranche.balanceOf(address(this)) - recipientBalance, ONE_TRANCHE);
+    assertEq(queue.epochPendingWithdrawals(epoch), 0);
+    assertEq(queue.userWithdrawalsEpochs(address(this), epoch), 0);
+  }
+
+  /// @notice Only the eligible holder may assign their withdrawal to a distinct eligible wallet.
+  function testTransferWithdrawClaimRestrictions() external {
+    _requestWithdrawWithUser(FASA, ONE_TRANCHE);
+    uint256 epoch = strategy.epochNumber() + 1;
+    vm.prank(FASA);
+    vm.expectRevert(NotAllowed.selector);
+    queue.transferWithdrawClaim(epoch - 1, address(this));
+
+    // The queue owner has no claim for this epoch.
+    vm.expectRevert(NotAllowed.selector);
+    queue.transferWithdrawClaim(epoch, FASA);
+    vm.startPrank(FASA);
+    vm.expectRevert(NotAllowed.selector);
+    queue.transferWithdrawClaim(epoch, address(0));
+    vm.expectRevert(NotAllowed.selector);
+    queue.transferWithdrawClaim(epoch, address(queue));
+    vm.expectRevert(NotAllowed.selector);
+    queue.transferWithdrawClaim(epoch, FASA);
+    vm.mockCall(address(cdoEpoch), abi.encodeWithSelector(cdoEpoch.isWalletAllowed.selector, address(this)), abi.encode(false));
+    vm.expectRevert(NotAllowed.selector);
+    queue.transferWithdrawClaim(epoch, address(this));
+    vm.clearMockedCalls();
+    vm.mockCall(address(cdoEpoch), abi.encodeWithSelector(cdoEpoch.isWalletAllowed.selector, FASA), abi.encode(false));
+    vm.expectRevert(NotAllowed.selector);
+    queue.transferWithdrawClaim(epoch, address(this));
+    vm.stopPrank();
+    assertEq(queue.userWithdrawalsEpochs(FASA, epoch), ONE_TRANCHE);
+    assertEq(queue.userWithdrawalsEpochs(address(this), epoch), 0);
+  }
+
+  /// @notice An eligible lender moving its own claim between wallets can collect only its share of a funded epoch.
+  function testTransferWithdrawClaimIsolatesOtherLenders() external {
+    address otherLender = makeAddr('other lender');
+    address secondWallet = makeAddr('second wallet');
+    vm.prank(FASA);
+    tranche.transfer(otherLender, ONE_TRANCHE);
+    _requestWithdrawWithUser(FASA, 9 * ONE_TRANCHE);
+    _requestWithdrawWithUser(otherLender, ONE_TRANCHE);
+    _stopCurrentEpoch();
+    uint256 epoch = strategy.epochNumber();
+    queue.processWithdrawRequests();
+
+    vm.expectRevert(NotAllowed.selector);
+    vm.prank(secondWallet);
+    queue.transferWithdrawClaim(epoch, otherLender);
+    vm.startPrank(otherLender);
+    queue.transferWithdrawClaim(epoch, secondWallet);
+    vm.expectRevert(NotAllowed.selector);
+    queue.transferWithdrawClaim(epoch, secondWallet);
+    vm.stopPrank();
+    assertEq(queue.userWithdrawalsEpochs(FASA, epoch), 9 * ONE_TRANCHE);
+    assertEq(queue.userWithdrawalsEpochs(secondWallet, epoch), ONE_TRANCHE);
+
+    vm.prank(manager);
+    cdoEpoch.startEpoch();
+    _stopCurrentEpoch();
+    queue.processWithdrawalClaims(epoch);
+    uint256 price = queue.epochWithdrawPrice(epoch);
+    // Both wallets try to collect before the larger lender claims its share.
+    uint256 beforeClaim = underlying.balanceOf(otherLender);
+    vm.prank(otherLender);
+    queue.claimWithdrawRequest(epoch);
+    assertEq(underlying.balanceOf(otherLender), beforeClaim);
+    beforeClaim = underlying.balanceOf(secondWallet);
+    vm.prank(secondWallet);
+    queue.claimWithdrawRequest(epoch);
+    assertEq(underlying.balanceOf(secondWallet) - beforeClaim, price);
+    beforeClaim = underlying.balanceOf(FASA);
+    vm.prank(FASA);
+    queue.claimWithdrawRequest(epoch);
+    assertEq(underlying.balanceOf(FASA) - beforeClaim, 9 * price);
+  }
+
+  /// @notice Upgrade only the FalconX queue with the lender's live epoch 17 claim, then settle through both deployed vault contracts.
+  function testFalconXTransferExistingWithdrawClaimAfterUpgrade() external {
+    vm.createSelectFork('mainnet', 26_541_392);
+    queue = IdleCDOEpochQueue(0x5cC24f44cCAa80DD2c079156753fc1e908F495DC);
+    IdleCDOEpochVariant vault = IdleCDOEpochVariant(queue.idleCDOEpoch());
+    strategy = IdleCreditVault(queue.strategy());
+    underlying = IERC20Detailed(queue.underlying());
+    address lender = 0x64471d103A7f77262529383D53Bdd28b260B1aE8;
+    address borrower = strategy.borrower();
+    assertEq(borrower, 0xc08f538b079BE6EdFb6594985e8b93784f41A2C6);
+    assertEq(address(underlying), 0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48);
+    IProxyAdmin admin = IProxyAdmin(0x9438904ABC7d8944A6E2A89671fEf51C629af351);
+    address implementation = address(new IdleCDOEpochQueue());
+    vm.prank(admin.owner());
+    admin.upgrade(address(queue), implementation);
+
+    uint256 epoch = 17;
+    assertEq(queue.userWithdrawalsEpochs(lender, epoch), 2_500_000e18);
+    assertEq(queue.userWithdrawalsEpochs(borrower, epoch), 0);
+    vm.prank(lender);
+    queue.transferWithdrawClaim(epoch, borrower);
+    assertEq(queue.userWithdrawalsEpochs(lender, epoch), 0);
+    assertEq(queue.userWithdrawalsEpochs(borrower, epoch), 2_500_000e18);
+    assertEq(queue.epochPendingClaims(epoch), 17_008_791_632003);
+    assertEq(strategy.withdrawsRequests(address(queue)), queue.epochPendingClaims(epoch));
+    vm.expectRevert(NotAllowed.selector);
+    vm.prank(borrower);
+    queue.claimWithdrawRequest(epoch);
+
+    // Fund the ordinary borrower repayment and collect the full pooled receipt at maturity.
+    vm.warp(vault.epochEndDate() + 1);
+    uint256 due = vault.expectedEpochInterest() + strategy.pendingWithdraws();
+    deal(address(underlying), borrower, due, true);
+    vm.prank(borrower);
+    underlying.approve(address(vault), due);
+    uint256 apr = strategy.unscaledApr();
+    vm.prank(vault.owner());
+    vault.stopEpoch(apr, 0);
+    assertFalse(vault.defaulted());
+    uint256 queueCash = underlying.balanceOf(address(queue));
+    vm.prank(queue.owner());
+    queue.processWithdrawalClaims(epoch);
+    assertEq(underlying.balanceOf(address(queue)) - queueCash, 17_008_791_632003);
+
+    uint256 lenderCash = underlying.balanceOf(lender);
+    vm.prank(lender);
+    queue.claimWithdrawRequest(epoch);
+    assertEq(underlying.balanceOf(lender), lenderCash);
+    uint256 borrowerCash = underlying.balanceOf(borrower);
+    vm.startPrank(borrower);
+    queue.claimWithdrawRequest(epoch);
+    assertEq(underlying.balanceOf(borrower) - borrowerCash, 2_841_277_500000);
+    assertEq(queue.userWithdrawalsEpochs(borrower, epoch), 0);
+    queue.claimWithdrawRequest(epoch);
+    vm.stopPrank();
+    assertEq(underlying.balanceOf(borrower) - borrowerCash, 2_841_277_500000);
   }
 
   function testClaimWithdrawRequest() external {
