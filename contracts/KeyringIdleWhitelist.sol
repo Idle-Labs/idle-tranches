@@ -17,8 +17,20 @@ interface Keyring {
 }
 
 /**
+ * @title RedStone sanctions registry read interface
+ */
+interface RedStoneSanctionsOracle {
+  /**
+   * @notice Checks whether an address is on the sanctions list.
+   * @param addr The address to check.
+   * @return bool True if the address is sanctioned.
+   */
+  function isSanctioned(address addr) external view returns (bool);
+}
+
+/**
  * @title KeyringIdleWhitelist
- * @dev Denies locally blacklisted entities before checking the administrative whitelist or Keyring credentials.
+ * @dev Denies sanctioned and locally blacklisted entities before checking the administrative whitelist or Keyring credentials.
  */
 contract KeyringIdleWhitelist {
   /* ERRORS */
@@ -48,6 +60,13 @@ contract KeyringIdleWhitelist {
    */
   event AdminChange(address indexed oldAdmin, address indexed newAdmin);
 
+  /// @notice Emitted when the sanctions oracle address is updated.
+  /// @param oldOracle The previous oracle address.
+  /// @param newOracle The new oracle address.
+  event SanctionsOracleChange(address indexed oldOracle, address indexed newOracle);
+
+  address private constant MAINNET_REDSTONE_SANCTIONS_ORACLE = 0x574Ad490fE8087B580DB227a8Ca7EfB7C19Dc8C4;
+
   /* STATE VARIABLES */
 
   /// @notice The address of the deployed Keyring contract.
@@ -62,28 +81,47 @@ contract KeyringIdleWhitelist {
   /// @notice Tracks entities denied by the local admin.
   mapping(address => bool) public blacklist;
 
+  /// @notice The current sanctions oracle. The zero address disables screening.
+  address public sanctionsOracle;
+
   /* CONSTRUCTOR */
 
   /**
-   * @notice Initializes the adapter with the Keyring contract address and admin.
+   * @notice Initializes the adapter and automatically enables RedStone screening on Ethereum mainnet.
    * @param keyring_ The address of the Keyring contract.
    * @param admin_ The initial administrator.
    */
   constructor(address keyring_, address admin_) {
     keyring = keyring_;
     admin = admin_;
+    sanctionsOracle = block.chainid == 1 ? MAINNET_REDSTONE_SANCTIONS_ORACLE : address(0);
   }
 
   /* FUNCTIONS */
 
   /**
-   * @notice Checks whether an entity outside the local blacklist is whitelisted or meets a policy's credentials.
+   * @notice Checks whether an entity that is neither blacklisted nor sanctioned is whitelisted or meets a policy's credentials.
    * @param policyId The ID of the policy to check against.
    * @param entity The address of the entity being checked.
    * @return bool Whether the entity is eligible for the policy.
+   * @dev A sanctioned entity is denied even when whitelisted. The oracle's answer is used as is, without a freshness check.
    */
   function checkCredential(uint256 policyId, address entity) external view returns(bool) {
-    return !blacklist[entity] && (whitelist[entity] || Keyring(keyring).checkCredential(policyId, entity));
+    return !blacklist[entity] &&
+      (sanctionsOracle == address(0) || !RedStoneSanctionsOracle(sanctionsOracle).isSanctioned(entity)) &&
+      (whitelist[entity] || Keyring(keyring).checkCredential(policyId, entity));
+  }
+
+  /**
+   * @notice Updates the sanctions oracle on this chain.
+   * @param newOracle A contract that implements isSanctioned(address), or zero to disable screening.
+   * @dev Only callable by the current admin.
+   */
+  function setSanctionsOracle(address newOracle) external {
+    if (msg.sender != admin) revert NotAdmin(msg.sender);
+    address oldOracle = sanctionsOracle;
+    sanctionsOracle = newOracle;
+    emit SanctionsOracleChange(oldOracle, newOracle);
   }
 
   /**

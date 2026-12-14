@@ -115,3 +115,13 @@ The credit vault owner can call the vault's two-argument `transferToken` to send
 Both `deployCreditVault` and `deployRevolvingCreditVault` deploy a fresh strategy proxy owned by the factory. During setup they set the strategy APR and then bind the strategy to the new vault, before transferring ownership of both to `treasury()`. The revolving flow sets the APR to zero. After deployment, treasury cannot rebind the strategy.
 
 The binding lives in the proxy's existing `idleCDO` storage slot, and a plain `ProxyAdmin.upgrade` does not change it. After the upgrade, a proxy that was already bound keeps its vault and rejects every later `setWhitelistedCDO` call with `NotAllowed()`, including zero-address calls. A proxy that was still unbound can be bound once by its owner, and a zero-address attempt reverts with `"IS_0"` until then. A wrong binding can no longer be corrected through the setter, so confirm that `idleCDO()` returns the intended vault before upgrading a live strategy.
+
+## Keyring whitelist sanctions screening
+
+New `KeyringIdleWhitelist` instances automatically use the RedStone sanctions registry at `0x574Ad490fE8087B580DB227a8Ca7EfB7C19Dc8C4` on Ethereum mainnet (chain ID 1). On other chains, screening starts disabled. Both factory and standalone deployments use the existing two-argument constructor. [RedStone integration](https://docs.redstone.finance/docs/stage1-market-data/sanctions-oracle/#integration)
+
+The whitelist admin can call `setSanctionsOracle(address)` to switch to a compatible registry on the current chain, enable screening on another network, or disable screening by setting the zero address. The registry must implement `isSanctioned(address) returns (bool)`. Read the active address through `sanctionsOracle()`. Each update emits `SanctionsOracleChange` with the previous and new addresses.
+
+The factory implementation embeds the whitelist creation code. An existing factory proxy needs an implementation compiled with the updated whitelist to enable screening for its future Ethereum deployments.
+
+`checkCredential(policyId, wallet)` denies a wallet when RedStone's `isSanctioned(address) returns (bool)` lookup returns `true`, even if the wallet is on the admin whitelist or holds a Keyring credential. The vault uses this result for its Keyring eligibility check. For an unsanctioned wallet, the existing blacklist, admin whitelist, and Keyring rules determine eligibility. The whitelist uses the registry's answer without a freshness check and propagates any revert from the lookup.

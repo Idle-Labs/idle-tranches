@@ -18,7 +18,7 @@ import {IdleCreditVaultImpliedPrice} from "../../contracts/IdleCreditVaultImplie
 import {TranchesChainlinkOracle} from "../../contracts/strategies/morpho/TranchesChainlinkOracle.sol";
 import {IERC20Detailed} from "../../contracts/interfaces/IERC20Detailed.sol";
 import {IKeyring} from "../../contracts/interfaces/keyring/IKeyring.sol";
-import {KeyringIdleWhitelist} from "../../contracts/KeyringIdleWhitelist.sol";
+import {KeyringIdleWhitelist, RedStoneSanctionsOracle} from "../../contracts/KeyringIdleWhitelist.sol";
 
 error NotAllowed();
 error NotAuthorized();
@@ -10206,6 +10206,91 @@ contract CreditVaultManagementFeeAllocationTest is Test {
 
 contract TestKeyringIdleWhitelist is Test {
   uint256 internal constant KEYRING_POLICY = 4;
+  // RedStone lists this wallet at the pinned mainnet fork block.
+  address internal constant SANCTIONS_ORACLE = 0x574Ad490fE8087B580DB227a8Ca7EfB7C19Dc8C4;
+  address internal constant SANCTIONED_WALLET = 0x0004A76E39d33EDfeAc7FC3c8d3994f54428a0be;
+
+  event SanctionsOracleChange(address indexed oldOracle, address indexed newOracle);
+
+  /// @notice The constructor enables RedStone on Ethereum and denies a listed wallet on both eligibility paths.
+  function testKeyringSanctionsScreening() external {
+    KeyringIdleWhitelist adapter = _deployAdapter(SANCTIONED_WALLET);
+    KeyringIdleWhitelist legacy = KeyringIdleWhitelist(adapter.keyring());
+    assertEq(adapter.sanctionsOracle(), SANCTIONS_ORACLE, "mainnet sanctions oracle");
+    RedStoneSanctionsOracle oracle = RedStoneSanctionsOracle(SANCTIONS_ORACLE);
+    assertTrue(oracle.isSanctioned(SANCTIONED_WALLET), "RedStone fixture is unlisted");
+
+    // The upstream whitelist grants access. The new adapter applies screening to both eligibility paths.
+    assertTrue(legacy.checkCredential(KEYRING_POLICY, SANCTIONED_WALLET), "legacy listed wallet denied");
+    assertFalse(adapter.checkCredential(KEYRING_POLICY, SANCTIONED_WALLET), "listed credentialed wallet allowed");
+    adapter.setWhitelistStatus(SANCTIONED_WALLET, true);
+    assertTrue(adapter.whitelist(SANCTIONED_WALLET));
+    assertFalse(adapter.checkCredential(KEYRING_POLICY, SANCTIONED_WALLET), "listed whitelisted wallet allowed");
+
+    address credentialed = makeAddr("unlisted credentialed lender");
+    address granted = makeAddr("unlisted whitelisted lender");
+    address outsider = makeAddr("unlisted uncredentialed lender");
+    assertFalse(oracle.isSanctioned(credentialed));
+    assertFalse(oracle.isSanctioned(granted));
+    assertFalse(oracle.isSanctioned(outsider));
+
+    vm.prank(legacy.admin());
+    legacy.setWhitelistStatus(credentialed, true);
+    assertTrue(legacy.checkCredential(KEYRING_POLICY, credentialed));
+    assertTrue(adapter.checkCredential(KEYRING_POLICY, credentialed), "unlisted credentialed lender denied");
+    assertFalse(legacy.checkCredential(KEYRING_POLICY, granted));
+    adapter.setWhitelistStatus(granted, true);
+    assertTrue(adapter.checkCredential(KEYRING_POLICY, granted), "unlisted whitelisted lender denied");
+    assertFalse(legacy.checkCredential(KEYRING_POLICY, outsider));
+    assertFalse(adapter.checkCredential(KEYRING_POLICY, outsider), "unlisted outsider allowed");
+  }
+
+  /// @notice Only the admin can replace or disable screening, and updates change wallet eligibility.
+  function testKeyringAdminCanUpdateSanctionsOracle() external {
+    KeyringIdleWhitelist adapter = _deployAdapter(SANCTIONED_WALLET);
+    // The deployed Chainalysis oracle does not list this wallet at the pinned block.
+    address replacementOracle = 0x40C57923924B5c5c5455c48D93317139ADDaC8fb;
+    assertFalse(RedStoneSanctionsOracle(replacementOracle).isSanctioned(SANCTIONED_WALLET));
+    assertFalse(adapter.checkCredential(KEYRING_POLICY, SANCTIONED_WALLET));
+
+    vm.expectRevert(abi.encodeWithSelector(KeyringIdleWhitelist.NotAdmin.selector, SANCTIONED_WALLET));
+    vm.prank(SANCTIONED_WALLET);
+    adapter.setSanctionsOracle(address(0));
+    assertEq(adapter.sanctionsOracle(), SANCTIONS_ORACLE);
+
+    vm.expectEmit(true, true, false, false, address(adapter));
+    emit SanctionsOracleChange(SANCTIONS_ORACLE, replacementOracle);
+    adapter.setSanctionsOracle(replacementOracle);
+    assertEq(adapter.sanctionsOracle(), replacementOracle);
+    assertTrue(adapter.checkCredential(KEYRING_POLICY, SANCTIONED_WALLET));
+
+    adapter.setSanctionsOracle(SANCTIONS_ORACLE);
+    assertFalse(adapter.checkCredential(KEYRING_POLICY, SANCTIONED_WALLET));
+
+    adapter.setSanctionsOracle(address(0));
+    assertEq(adapter.sanctionsOracle(), address(0));
+    assertTrue(adapter.checkCredential(KEYRING_POLICY, SANCTIONED_WALLET));
+  }
+
+  /// @notice The admin can enable screening on a chain where it starts disabled.
+  function testKeyringAdminCanEnableSanctionsOnBase() external {
+    vm.createSelectFork("base", 53_194_953);
+    KeyringIdleWhitelist adapter = new KeyringIdleWhitelist(address(0), address(this));
+    assertEq(adapter.sanctionsOracle(), address(0));
+    adapter.setWhitelistStatus(SANCTIONED_WALLET, true);
+    assertTrue(adapter.checkCredential(KEYRING_POLICY, SANCTIONED_WALLET));
+
+    // Simulate a future registry deployment on Base.
+    address baseOracle = makeAddr("Base sanctions oracle");
+    vm.mockCall(
+      baseOracle,
+      abi.encodeWithSelector(RedStoneSanctionsOracle.isSanctioned.selector, SANCTIONED_WALLET),
+      abi.encode(true)
+    );
+    adapter.setSanctionsOracle(baseOracle);
+    assertEq(adapter.sanctionsOracle(), baseOracle);
+    assertFalse(adapter.checkCredential(KEYRING_POLICY, SANCTIONED_WALLET));
+  }
 
   /// @notice Blacklisting revokes a stored grant and overrides a valid underlying credential.
   function testKeyringBlacklistRevokesWhitelist() external {
