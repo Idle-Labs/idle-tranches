@@ -2524,7 +2524,7 @@
             "label": "underlyingToken",
             "offset": 0,
             "slot": "204",
-            "type": "t_contract(IERC20Detailed)27464",
+            "type": "t_contract(IERC20Detailed)15650",
             "contract": "IdleCreditVault",
             "src": "contracts/strategies/idle/IdleCreditVault.sol:45"
           },
@@ -2644,7 +2644,7 @@
             "label": "apr0Users",
             "offset": 0,
             "slot": "219",
-            "type": "t_mapping(t_address,t_struct(Apr0UserData)47834_storage)",
+            "type": "t_mapping(t_address,t_struct(Apr0UserData)16352_storage)",
             "contract": "IdleCreditVault",
             "src": "contracts/strategies/idle/IdleCreditVault.sol:85"
           },
@@ -2774,7 +2774,7 @@
             "label": "bool",
             "numberOfBytes": "1"
           },
-          "t_contract(IERC20Detailed)27464": {
+          "t_contract(IERC20Detailed)15650": {
             "label": "contract IERC20Detailed",
             "numberOfBytes": "20"
           },
@@ -2786,7 +2786,7 @@
             "label": "mapping(address => mapping(uint256 => uint256))",
             "numberOfBytes": "32"
           },
-          "t_mapping(t_address,t_struct(Apr0UserData)47834_storage)": {
+          "t_mapping(t_address,t_struct(Apr0UserData)16352_storage)": {
             "label": "mapping(address => struct IdleCreditVault.Apr0UserData)",
             "numberOfBytes": "32"
           },
@@ -2802,7 +2802,7 @@
             "label": "string",
             "numberOfBytes": "32"
           },
-          "t_struct(Apr0UserData)47834_storage": {
+          "t_struct(Apr0UserData)16352_storage": {
             "label": "struct IdleCreditVault.Apr0UserData",
             "members": [
               {
@@ -5035,6 +5035,1664 @@
               }
             ],
             "numberOfBytes": "64"
+          },
+          "t_uint256": {
+            "label": "uint256",
+            "numberOfBytes": "32"
+          },
+          "t_uint8": {
+            "label": "uint8",
+            "numberOfBytes": "1"
+          }
+        },
+        "namespaces": {}
+      }
+    },
+    "469aaf48846339e2c790190af1c6d95ecc589dd6914b7b5102f14ee9b75edc34": {
+      "address": "0x97b625b5cc092ba14A0c3748CDB1A2588549Cf49",
+      "txHash": "0x01bfde27d56f4db42dcdbd26a7cff5f3cc78728f51bc15ae079305fc20a3826b",
+      "layout": {
+        "solcVersion": "0.8.10",
+        "storage": [
+          {
+            "label": "_initialized",
+            "offset": 0,
+            "slot": "0",
+            "type": "t_uint8",
+            "contract": "Initializable",
+            "src": "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol:63",
+            "retypedFrom": "bool"
+          },
+          {
+            "label": "_initializing",
+            "offset": 1,
+            "slot": "0",
+            "type": "t_bool",
+            "contract": "Initializable",
+            "src": "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol:68"
+          },
+          {
+            "label": "__gap",
+            "offset": 0,
+            "slot": "1",
+            "type": "t_array(t_uint256)50_storage",
+            "contract": "ContextUpgradeable",
+            "src": "@openzeppelin/contracts-upgradeable/utils/ContextUpgradeable.sol:40"
+          },
+          {
+            "label": "_owner",
+            "offset": 0,
+            "slot": "51",
+            "type": "t_address",
+            "contract": "OwnableUpgradeable",
+            "src": "@openzeppelin/contracts-upgradeable/access/OwnableUpgradeable.sol:22"
+          },
+          {
+            "label": "__gap",
+            "offset": 0,
+            "slot": "52",
+            "type": "t_array(t_uint256)49_storage",
+            "contract": "OwnableUpgradeable",
+            "src": "@openzeppelin/contracts-upgradeable/access/OwnableUpgradeable.sol:94"
+          },
+          {
+            "label": "_balances",
+            "offset": 0,
+            "slot": "101",
+            "type": "t_mapping(t_address,t_uint256)",
+            "contract": "ERC20Upgradeable",
+            "src": "@openzeppelin/contracts-upgradeable/token/ERC20/ERC20Upgradeable.sol:40"
+          },
+          {
+            "label": "_allowances",
+            "offset": 0,
+            "slot": "102",
+            "type": "t_mapping(t_address,t_mapping(t_address,t_uint256))",
+            "contract": "ERC20Upgradeable",
+            "src": "@openzeppelin/contracts-upgradeable/token/ERC20/ERC20Upgradeable.sol:42"
+          },
+          {
+            "label": "_totalSupply",
+            "offset": 0,
+            "slot": "103",
+            "type": "t_uint256",
+            "contract": "ERC20Upgradeable",
+            "src": "@openzeppelin/contracts-upgradeable/token/ERC20/ERC20Upgradeable.sol:44"
+          },
+          {
+            "label": "_name",
+            "offset": 0,
+            "slot": "104",
+            "type": "t_string_storage",
+            "contract": "ERC20Upgradeable",
+            "src": "@openzeppelin/contracts-upgradeable/token/ERC20/ERC20Upgradeable.sol:46"
+          },
+          {
+            "label": "_symbol",
+            "offset": 0,
+            "slot": "105",
+            "type": "t_string_storage",
+            "contract": "ERC20Upgradeable",
+            "src": "@openzeppelin/contracts-upgradeable/token/ERC20/ERC20Upgradeable.sol:47"
+          },
+          {
+            "label": "__gap",
+            "offset": 0,
+            "slot": "106",
+            "type": "t_array(t_uint256)45_storage",
+            "contract": "ERC20Upgradeable",
+            "src": "@openzeppelin/contracts-upgradeable/token/ERC20/ERC20Upgradeable.sol:376"
+          },
+          {
+            "label": "_status",
+            "offset": 0,
+            "slot": "151",
+            "type": "t_uint256",
+            "contract": "ReentrancyGuardUpgradeable",
+            "src": "@openzeppelin/contracts-upgradeable/security/ReentrancyGuardUpgradeable.sol:38"
+          },
+          {
+            "label": "__gap",
+            "offset": 0,
+            "slot": "152",
+            "type": "t_array(t_uint256)49_storage",
+            "contract": "ReentrancyGuardUpgradeable",
+            "src": "@openzeppelin/contracts-upgradeable/security/ReentrancyGuardUpgradeable.sol:88"
+          },
+          {
+            "label": "token",
+            "offset": 0,
+            "slot": "201",
+            "type": "t_address",
+            "contract": "IdleCreditVault",
+            "src": "contracts/strategies/idle/IdleCreditVault.sol:41"
+          },
+          {
+            "label": "tokenDecimals",
+            "offset": 0,
+            "slot": "202",
+            "type": "t_uint256",
+            "contract": "IdleCreditVault",
+            "src": "contracts/strategies/idle/IdleCreditVault.sol:43"
+          },
+          {
+            "label": "oneToken",
+            "offset": 0,
+            "slot": "203",
+            "type": "t_uint256",
+            "contract": "IdleCreditVault",
+            "src": "contracts/strategies/idle/IdleCreditVault.sol:45"
+          },
+          {
+            "label": "underlyingToken",
+            "offset": 0,
+            "slot": "204",
+            "type": "t_contract(IERC20Detailed)27920",
+            "contract": "IdleCreditVault",
+            "src": "contracts/strategies/idle/IdleCreditVault.sol:47"
+          },
+          {
+            "label": "idleCDO",
+            "offset": 0,
+            "slot": "205",
+            "type": "t_address",
+            "contract": "IdleCreditVault",
+            "src": "contracts/strategies/idle/IdleCreditVault.sol:49"
+          },
+          {
+            "label": "lastApr",
+            "offset": 0,
+            "slot": "206",
+            "type": "t_uint256",
+            "contract": "IdleCreditVault",
+            "src": "contracts/strategies/idle/IdleCreditVault.sol:53"
+          },
+          {
+            "label": "borrower",
+            "offset": 0,
+            "slot": "207",
+            "type": "t_address",
+            "contract": "IdleCreditVault",
+            "src": "contracts/strategies/idle/IdleCreditVault.sol:55"
+          },
+          {
+            "label": "manager",
+            "offset": 0,
+            "slot": "208",
+            "type": "t_address",
+            "contract": "IdleCreditVault",
+            "src": "contracts/strategies/idle/IdleCreditVault.sol:57"
+          },
+          {
+            "label": "withdrawsRequests",
+            "offset": 0,
+            "slot": "209",
+            "type": "t_mapping(t_address,t_uint256)",
+            "contract": "IdleCreditVault",
+            "src": "contracts/strategies/idle/IdleCreditVault.sol:59"
+          },
+          {
+            "label": "instantWithdrawsRequests",
+            "offset": 0,
+            "slot": "210",
+            "type": "t_mapping(t_address,t_uint256)",
+            "contract": "IdleCreditVault",
+            "src": "contracts/strategies/idle/IdleCreditVault.sol:61"
+          },
+          {
+            "label": "pendingWithdraws",
+            "offset": 0,
+            "slot": "211",
+            "type": "t_uint256",
+            "contract": "IdleCreditVault",
+            "src": "contracts/strategies/idle/IdleCreditVault.sol:63"
+          },
+          {
+            "label": "pendingInstantWithdraws",
+            "offset": 0,
+            "slot": "212",
+            "type": "t_uint256",
+            "contract": "IdleCreditVault",
+            "src": "contracts/strategies/idle/IdleCreditVault.sol:65"
+          },
+          {
+            "label": "totEpochDeposits",
+            "offset": 0,
+            "slot": "213",
+            "type": "t_uint256",
+            "contract": "IdleCreditVault",
+            "src": "contracts/strategies/idle/IdleCreditVault.sol:67"
+          },
+          {
+            "label": "canTransfer",
+            "offset": 0,
+            "slot": "214",
+            "type": "t_bool",
+            "contract": "IdleCreditVault",
+            "src": "contracts/strategies/idle/IdleCreditVault.sol:69"
+          },
+          {
+            "label": "lastWithdrawRequest",
+            "offset": 0,
+            "slot": "215",
+            "type": "t_mapping(t_address,t_uint256)",
+            "contract": "IdleCreditVault",
+            "src": "contracts/strategies/idle/IdleCreditVault.sol:71"
+          },
+          {
+            "label": "epochNumber",
+            "offset": 0,
+            "slot": "216",
+            "type": "t_uint256",
+            "contract": "IdleCreditVault",
+            "src": "contracts/strategies/idle/IdleCreditVault.sol:73"
+          },
+          {
+            "label": "unscaledApr",
+            "offset": 0,
+            "slot": "217",
+            "type": "t_uint256",
+            "contract": "IdleCreditVault",
+            "src": "contracts/strategies/idle/IdleCreditVault.sol:75"
+          },
+          {
+            "label": "apr0TotalPrincipal",
+            "offset": 0,
+            "slot": "218",
+            "type": "t_uint256",
+            "contract": "IdleCreditVault",
+            "src": "contracts/strategies/idle/IdleCreditVault.sol:79"
+          },
+          {
+            "label": "apr0Users",
+            "offset": 0,
+            "slot": "219",
+            "type": "t_mapping(t_address,t_struct(Apr0UserData)48300_storage)",
+            "contract": "IdleCreditVault",
+            "src": "contracts/strategies/idle/IdleCreditVault.sol:87"
+          },
+          {
+            "label": "apr0RateByEpoch",
+            "offset": 0,
+            "slot": "220",
+            "type": "t_mapping(t_uint256,t_uint256)",
+            "contract": "IdleCreditVault",
+            "src": "contracts/strategies/idle/IdleCreditVault.sol:89"
+          },
+          {
+            "label": "maxApr",
+            "offset": 0,
+            "slot": "221",
+            "type": "t_uint256",
+            "contract": "IdleCreditVault",
+            "src": "contracts/strategies/idle/IdleCreditVault.sol:93"
+          },
+          {
+            "label": "defaultRecoveryReserve",
+            "offset": 0,
+            "slot": "222",
+            "type": "t_uint256",
+            "contract": "IdleCreditVault",
+            "src": "contracts/strategies/idle/IdleCreditVault.sol:95"
+          },
+          {
+            "label": "defaultRecoveryPrice",
+            "offset": 0,
+            "slot": "223",
+            "type": "t_uint256",
+            "contract": "IdleCreditVault",
+            "src": "contracts/strategies/idle/IdleCreditVault.sol:97"
+          },
+          {
+            "label": "defaultRecoveryEpoch",
+            "offset": 0,
+            "slot": "224",
+            "type": "t_uint256",
+            "contract": "IdleCreditVault",
+            "src": "contracts/strategies/idle/IdleCreditVault.sol:99"
+          },
+          {
+            "label": "defaultRecoveryFinalized",
+            "offset": 0,
+            "slot": "225",
+            "type": "t_bool",
+            "contract": "IdleCreditVault",
+            "src": "contracts/strategies/idle/IdleCreditVault.sol:101"
+          },
+          {
+            "label": "defaultInstantWithdrawsFinalized",
+            "offset": 1,
+            "slot": "225",
+            "type": "t_bool",
+            "contract": "IdleCreditVault",
+            "src": "contracts/strategies/idle/IdleCreditVault.sol:103"
+          },
+          {
+            "label": "withdrawsRequestsByEpoch",
+            "offset": 0,
+            "slot": "226",
+            "type": "t_mapping(t_address,t_mapping(t_uint256,t_uint256))",
+            "contract": "IdleCreditVault",
+            "src": "contracts/strategies/idle/IdleCreditVault.sol:105"
+          },
+          {
+            "label": "postDefaultRequests",
+            "offset": 0,
+            "slot": "227",
+            "type": "t_mapping(t_address,t_uint256)",
+            "contract": "IdleCreditVault",
+            "src": "contracts/strategies/idle/IdleCreditVault.sol:107"
+          },
+          {
+            "label": "instantWithdrawsRequestsByEpoch",
+            "offset": 0,
+            "slot": "228",
+            "type": "t_mapping(t_address,t_mapping(t_uint256,t_uint256))",
+            "contract": "IdleCreditVault",
+            "src": "contracts/strategies/idle/IdleCreditVault.sol:109"
+          },
+          {
+            "label": "instantWithdrawClaimsByEpoch",
+            "offset": 0,
+            "slot": "229",
+            "type": "t_mapping(t_uint256,t_uint256)",
+            "contract": "IdleCreditVault",
+            "src": "contracts/strategies/idle/IdleCreditVault.sol:111"
+          },
+          {
+            "label": "lossRecoveryPriceByEpoch",
+            "offset": 0,
+            "slot": "230",
+            "type": "t_mapping(t_uint256,t_uint256)",
+            "contract": "IdleCreditVault",
+            "src": "contracts/strategies/idle/IdleCreditVault.sol:113"
+          },
+          {
+            "label": "defaultRecoveryInitialized",
+            "offset": 0,
+            "slot": "231",
+            "type": "t_bool",
+            "contract": "IdleCreditVault",
+            "src": "contracts/strategies/idle/IdleCreditVault.sol:115"
+          }
+        ],
+        "types": {
+          "t_address": {
+            "label": "address",
+            "numberOfBytes": "20"
+          },
+          "t_array(t_uint256)45_storage": {
+            "label": "uint256[45]",
+            "numberOfBytes": "1440"
+          },
+          "t_array(t_uint256)49_storage": {
+            "label": "uint256[49]",
+            "numberOfBytes": "1568"
+          },
+          "t_array(t_uint256)50_storage": {
+            "label": "uint256[50]",
+            "numberOfBytes": "1600"
+          },
+          "t_bool": {
+            "label": "bool",
+            "numberOfBytes": "1"
+          },
+          "t_contract(IERC20Detailed)27920": {
+            "label": "contract IERC20Detailed",
+            "numberOfBytes": "20"
+          },
+          "t_mapping(t_address,t_mapping(t_address,t_uint256))": {
+            "label": "mapping(address => mapping(address => uint256))",
+            "numberOfBytes": "32"
+          },
+          "t_mapping(t_address,t_mapping(t_uint256,t_uint256))": {
+            "label": "mapping(address => mapping(uint256 => uint256))",
+            "numberOfBytes": "32"
+          },
+          "t_mapping(t_address,t_struct(Apr0UserData)48300_storage)": {
+            "label": "mapping(address => struct IdleCreditVault.Apr0UserData)",
+            "numberOfBytes": "32"
+          },
+          "t_mapping(t_address,t_uint256)": {
+            "label": "mapping(address => uint256)",
+            "numberOfBytes": "32"
+          },
+          "t_mapping(t_uint256,t_uint256)": {
+            "label": "mapping(uint256 => uint256)",
+            "numberOfBytes": "32"
+          },
+          "t_string_storage": {
+            "label": "string",
+            "numberOfBytes": "32"
+          },
+          "t_struct(Apr0UserData)48300_storage": {
+            "label": "struct IdleCreditVault.Apr0UserData",
+            "members": [
+              {
+                "label": "principal",
+                "type": "t_uint256",
+                "offset": 0,
+                "slot": "0"
+              },
+              {
+                "label": "principalEpoch",
+                "type": "t_uint256",
+                "offset": 0,
+                "slot": "1"
+              },
+              {
+                "label": "settledPrincipal",
+                "type": "t_uint256",
+                "offset": 0,
+                "slot": "2"
+              },
+              {
+                "label": "settledInterest",
+                "type": "t_uint256",
+                "offset": 0,
+                "slot": "3"
+              }
+            ],
+            "numberOfBytes": "128"
+          },
+          "t_uint256": {
+            "label": "uint256",
+            "numberOfBytes": "32"
+          },
+          "t_uint8": {
+            "label": "uint8",
+            "numberOfBytes": "1"
+          }
+        },
+        "namespaces": {}
+      }
+    },
+    "42f2d0f77b2a0480236d1f654630df05bb7527f0761c6e4932c5a437250c334d": {
+      "address": "0xFcE45CF28C67D4754a527D37Ea72277d41147345",
+      "txHash": "0x86a0e544f863c6655780c5cc88eea86c4d26ef4296649631c6c704cec467e969",
+      "layout": {
+        "solcVersion": "0.8.10",
+        "storage": [
+          {
+            "label": "_initialized",
+            "offset": 0,
+            "slot": "0",
+            "type": "t_uint8",
+            "contract": "Initializable",
+            "src": "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol:63",
+            "retypedFrom": "bool"
+          },
+          {
+            "label": "_initializing",
+            "offset": 1,
+            "slot": "0",
+            "type": "t_bool",
+            "contract": "Initializable",
+            "src": "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol:68"
+          },
+          {
+            "label": "__gap",
+            "offset": 0,
+            "slot": "1",
+            "type": "t_array(t_uint256)50_storage",
+            "contract": "ContextUpgradeable",
+            "src": "@openzeppelin/contracts-upgradeable/utils/ContextUpgradeable.sol:40"
+          },
+          {
+            "label": "_paused",
+            "offset": 0,
+            "slot": "51",
+            "type": "t_bool",
+            "contract": "PausableUpgradeable",
+            "src": "@openzeppelin/contracts-upgradeable/security/PausableUpgradeable.sol:29"
+          },
+          {
+            "label": "__gap",
+            "offset": 0,
+            "slot": "52",
+            "type": "t_array(t_uint256)49_storage",
+            "contract": "PausableUpgradeable",
+            "src": "@openzeppelin/contracts-upgradeable/security/PausableUpgradeable.sol:116"
+          },
+          {
+            "label": "_owner",
+            "offset": 0,
+            "slot": "101",
+            "type": "t_address",
+            "contract": "OwnableUpgradeable",
+            "src": "@openzeppelin/contracts-upgradeable/access/OwnableUpgradeable.sol:22"
+          },
+          {
+            "label": "__gap",
+            "offset": 0,
+            "slot": "102",
+            "type": "t_array(t_uint256)49_storage",
+            "contract": "OwnableUpgradeable",
+            "src": "@openzeppelin/contracts-upgradeable/access/OwnableUpgradeable.sol:94"
+          },
+          {
+            "label": "_status",
+            "offset": 0,
+            "slot": "151",
+            "type": "t_uint256",
+            "contract": "ReentrancyGuardUpgradeable",
+            "src": "@openzeppelin/contracts-upgradeable/security/ReentrancyGuardUpgradeable.sol:38"
+          },
+          {
+            "label": "__gap",
+            "offset": 0,
+            "slot": "152",
+            "type": "t_array(t_uint256)49_storage",
+            "contract": "ReentrancyGuardUpgradeable",
+            "src": "@openzeppelin/contracts-upgradeable/security/ReentrancyGuardUpgradeable.sol:88"
+          },
+          {
+            "label": "limit",
+            "offset": 0,
+            "slot": "201",
+            "type": "t_uint256",
+            "contract": "GuardedLaunchUpgradable",
+            "src": "contracts/GuardedLaunchUpgradable.sol:24"
+          },
+          {
+            "label": "governanceRecoveryFund",
+            "offset": 0,
+            "slot": "202",
+            "type": "t_address",
+            "contract": "GuardedLaunchUpgradable",
+            "src": "contracts/GuardedLaunchUpgradable.sol:26"
+          },
+          {
+            "label": "_lastCallerBlock",
+            "offset": 0,
+            "slot": "203",
+            "type": "t_bytes32",
+            "contract": "IdleCDOStorage",
+            "src": "contracts/IdleCDOStorage.sol:14"
+          },
+          {
+            "label": "latestHarvestBlock",
+            "offset": 0,
+            "slot": "204",
+            "type": "t_uint256",
+            "contract": "IdleCDOStorage",
+            "src": "contracts/IdleCDOStorage.sol:16"
+          },
+          {
+            "label": "weth",
+            "offset": 0,
+            "slot": "205",
+            "type": "t_address",
+            "contract": "IdleCDOStorage",
+            "src": "contracts/IdleCDOStorage.sol:18"
+          },
+          {
+            "label": "incentiveTokens",
+            "offset": 0,
+            "slot": "206",
+            "type": "t_array(t_address)dyn_storage",
+            "contract": "IdleCDOStorage",
+            "src": "contracts/IdleCDOStorage.sol:20"
+          },
+          {
+            "label": "token",
+            "offset": 0,
+            "slot": "207",
+            "type": "t_address",
+            "contract": "IdleCDOStorage",
+            "src": "contracts/IdleCDOStorage.sol:22"
+          },
+          {
+            "label": "guardian",
+            "offset": 0,
+            "slot": "208",
+            "type": "t_address",
+            "contract": "IdleCDOStorage",
+            "src": "contracts/IdleCDOStorage.sol:24"
+          },
+          {
+            "label": "oneToken",
+            "offset": 0,
+            "slot": "209",
+            "type": "t_uint256",
+            "contract": "IdleCDOStorage",
+            "src": "contracts/IdleCDOStorage.sol:26"
+          },
+          {
+            "label": "rebalancer",
+            "offset": 0,
+            "slot": "210",
+            "type": "t_address",
+            "contract": "IdleCDOStorage",
+            "src": "contracts/IdleCDOStorage.sol:28"
+          },
+          {
+            "label": "uniswapRouterV2",
+            "offset": 0,
+            "slot": "211",
+            "type": "t_contract(IUniswapV2Router02)3139",
+            "contract": "IdleCDOStorage",
+            "src": "contracts/IdleCDOStorage.sol:30"
+          },
+          {
+            "label": "allowAAWithdraw",
+            "offset": 20,
+            "slot": "211",
+            "type": "t_bool",
+            "contract": "IdleCDOStorage",
+            "src": "contracts/IdleCDOStorage.sol:33"
+          },
+          {
+            "label": "allowBBWithdraw",
+            "offset": 21,
+            "slot": "211",
+            "type": "t_bool",
+            "contract": "IdleCDOStorage",
+            "src": "contracts/IdleCDOStorage.sol:35"
+          },
+          {
+            "label": "revertIfTooLow",
+            "offset": 22,
+            "slot": "211",
+            "type": "t_bool",
+            "contract": "IdleCDOStorage",
+            "src": "contracts/IdleCDOStorage.sol:38"
+          },
+          {
+            "label": "skipDefaultCheck",
+            "offset": 23,
+            "slot": "211",
+            "type": "t_bool",
+            "contract": "IdleCDOStorage",
+            "src": "contracts/IdleCDOStorage.sol:40"
+          },
+          {
+            "label": "strategy",
+            "offset": 0,
+            "slot": "212",
+            "type": "t_address",
+            "contract": "IdleCDOStorage",
+            "src": "contracts/IdleCDOStorage.sol:43"
+          },
+          {
+            "label": "strategyToken",
+            "offset": 0,
+            "slot": "213",
+            "type": "t_address",
+            "contract": "IdleCDOStorage",
+            "src": "contracts/IdleCDOStorage.sol:45"
+          },
+          {
+            "label": "AATranche",
+            "offset": 0,
+            "slot": "214",
+            "type": "t_address",
+            "contract": "IdleCDOStorage",
+            "src": "contracts/IdleCDOStorage.sol:47"
+          },
+          {
+            "label": "BBTranche",
+            "offset": 0,
+            "slot": "215",
+            "type": "t_address",
+            "contract": "IdleCDOStorage",
+            "src": "contracts/IdleCDOStorage.sol:49"
+          },
+          {
+            "label": "AAStaking",
+            "offset": 0,
+            "slot": "216",
+            "type": "t_address",
+            "contract": "IdleCDOStorage",
+            "src": "contracts/IdleCDOStorage.sol:51"
+          },
+          {
+            "label": "BBStaking",
+            "offset": 0,
+            "slot": "217",
+            "type": "t_address",
+            "contract": "IdleCDOStorage",
+            "src": "contracts/IdleCDOStorage.sol:53"
+          },
+          {
+            "label": "trancheAPRSplitRatio",
+            "offset": 0,
+            "slot": "218",
+            "type": "t_uint256",
+            "contract": "IdleCDOStorage",
+            "src": "contracts/IdleCDOStorage.sol:57"
+          },
+          {
+            "label": "trancheIdealWeightRatio",
+            "offset": 0,
+            "slot": "219",
+            "type": "t_uint256",
+            "contract": "IdleCDOStorage",
+            "src": "contracts/IdleCDOStorage.sol:60"
+          },
+          {
+            "label": "priceAA",
+            "offset": 0,
+            "slot": "220",
+            "type": "t_uint256",
+            "contract": "IdleCDOStorage",
+            "src": "contracts/IdleCDOStorage.sol:62"
+          },
+          {
+            "label": "priceBB",
+            "offset": 0,
+            "slot": "221",
+            "type": "t_uint256",
+            "contract": "IdleCDOStorage",
+            "src": "contracts/IdleCDOStorage.sol:64"
+          },
+          {
+            "label": "lastNAVAA",
+            "offset": 0,
+            "slot": "222",
+            "type": "t_uint256",
+            "contract": "IdleCDOStorage",
+            "src": "contracts/IdleCDOStorage.sol:66"
+          },
+          {
+            "label": "lastNAVBB",
+            "offset": 0,
+            "slot": "223",
+            "type": "t_uint256",
+            "contract": "IdleCDOStorage",
+            "src": "contracts/IdleCDOStorage.sol:68"
+          },
+          {
+            "label": "lastStrategyPrice",
+            "offset": 0,
+            "slot": "224",
+            "type": "t_uint256",
+            "contract": "IdleCDOStorage",
+            "src": "contracts/IdleCDOStorage.sol:70"
+          },
+          {
+            "label": "unclaimedFees",
+            "offset": 0,
+            "slot": "225",
+            "type": "t_uint256",
+            "contract": "IdleCDOStorage",
+            "src": "contracts/IdleCDOStorage.sol:72"
+          },
+          {
+            "label": "unlentPerc",
+            "offset": 0,
+            "slot": "226",
+            "type": "t_uint256",
+            "contract": "IdleCDOStorage",
+            "src": "contracts/IdleCDOStorage.sol:74"
+          },
+          {
+            "label": "fee",
+            "offset": 0,
+            "slot": "227",
+            "type": "t_uint256",
+            "contract": "IdleCDOStorage",
+            "src": "contracts/IdleCDOStorage.sol:77"
+          },
+          {
+            "label": "feeReceiver",
+            "offset": 0,
+            "slot": "228",
+            "type": "t_address",
+            "contract": "IdleCDOStorage",
+            "src": "contracts/IdleCDOStorage.sol:79"
+          },
+          {
+            "label": "idealRange",
+            "offset": 0,
+            "slot": "229",
+            "type": "t_uint256",
+            "contract": "IdleCDOStorage",
+            "src": "contracts/IdleCDOStorage.sol:82"
+          },
+          {
+            "label": "releaseBlocksPeriod",
+            "offset": 0,
+            "slot": "230",
+            "type": "t_uint256",
+            "contract": "IdleCDOStorage",
+            "src": "contracts/IdleCDOStorage.sol:84"
+          },
+          {
+            "label": "harvestedRewards",
+            "offset": 0,
+            "slot": "231",
+            "type": "t_uint256",
+            "contract": "IdleCDOStorage",
+            "src": "contracts/IdleCDOStorage.sol:86"
+          },
+          {
+            "label": "directDeposit",
+            "offset": 0,
+            "slot": "232",
+            "type": "t_bool",
+            "contract": "IdleCDOStorage",
+            "src": "contracts/IdleCDOStorage.sol:92"
+          },
+          {
+            "label": "referral",
+            "offset": 1,
+            "slot": "232",
+            "type": "t_address",
+            "contract": "IdleCDOStorage",
+            "src": "contracts/IdleCDOStorage.sol:94"
+          },
+          {
+            "label": "feeSplit",
+            "offset": 0,
+            "slot": "233",
+            "type": "t_uint256",
+            "contract": "IdleCDOStorage",
+            "src": "contracts/IdleCDOStorage.sol:96"
+          },
+          {
+            "label": "isAYSActive",
+            "offset": 0,
+            "slot": "234",
+            "type": "t_bool",
+            "contract": "IdleCDOStorage",
+            "src": "contracts/IdleCDOStorage.sol:99"
+          },
+          {
+            "label": "liquidationTolerance",
+            "offset": 0,
+            "slot": "235",
+            "type": "t_uint256",
+            "contract": "IdleCDOStorage",
+            "src": "contracts/IdleCDOStorage.sol:112"
+          },
+          {
+            "label": "minAprSplitAYS",
+            "offset": 0,
+            "slot": "236",
+            "type": "t_uint256",
+            "contract": "IdleCDOStorage",
+            "src": "contracts/IdleCDOStorage.sol:118"
+          },
+          {
+            "label": "maxDecreaseDefault",
+            "offset": 0,
+            "slot": "237",
+            "type": "t_uint256",
+            "contract": "IdleCDOStorage",
+            "src": "contracts/IdleCDOStorage.sol:120"
+          },
+          {
+            "label": "lossToleranceBps",
+            "offset": 0,
+            "slot": "238",
+            "type": "t_uint256",
+            "contract": "IdleCDOStorage",
+            "src": "contracts/IdleCDOStorage.sol:122"
+          },
+          {
+            "label": "stkIDLEPerUnderlying",
+            "offset": 0,
+            "slot": "239",
+            "type": "t_uint256",
+            "contract": "IdleCDOStorage",
+            "src": "contracts/IdleCDOStorage.sol:124"
+          },
+          {
+            "label": "isProgrammableBorrower",
+            "offset": 0,
+            "slot": "240",
+            "type": "t_bool",
+            "contract": "IdleCDOStorage",
+            "src": "contracts/IdleCDOStorage.sol:127"
+          },
+          {
+            "label": "managementFee",
+            "offset": 0,
+            "slot": "241",
+            "type": "t_uint256",
+            "contract": "IdleCDOStorage",
+            "src": "contracts/IdleCDOStorage.sol:129"
+          },
+          {
+            "label": "isBBDepositEnabled",
+            "offset": 0,
+            "slot": "242",
+            "type": "t_bool",
+            "contract": "IdleCDOStorage",
+            "src": "contracts/IdleCDOStorage.sol:131"
+          },
+          {
+            "label": "pendingManagementFees",
+            "offset": 0,
+            "slot": "243",
+            "type": "t_uint256",
+            "contract": "IdleCDOStorage",
+            "src": "contracts/IdleCDOStorage.sol:133"
+          },
+          {
+            "label": "openingUnclaimedFees",
+            "offset": 0,
+            "slot": "244",
+            "type": "t_uint256",
+            "contract": "IdleCDOStorage",
+            "src": "contracts/IdleCDOStorage.sol:135"
+          },
+          {
+            "label": "__gap",
+            "offset": 0,
+            "slot": "245",
+            "type": "t_array(t_uint256)41_storage",
+            "contract": "IdleCDOStorage",
+            "src": "contracts/IdleCDOStorage.sol:149"
+          },
+          {
+            "label": "isEpochRunning",
+            "offset": 0,
+            "slot": "286",
+            "type": "t_bool",
+            "contract": "IdleCDOEpochVariant",
+            "src": "contracts/IdleCDOEpochVariant.sol:20"
+          },
+          {
+            "label": "allowAAWithdrawRequest",
+            "offset": 1,
+            "slot": "286",
+            "type": "t_bool",
+            "contract": "IdleCDOEpochVariant",
+            "src": "contracts/IdleCDOEpochVariant.sol:22"
+          },
+          {
+            "label": "allowBBWithdrawRequest",
+            "offset": 2,
+            "slot": "286",
+            "type": "t_bool",
+            "contract": "IdleCDOEpochVariant",
+            "src": "contracts/IdleCDOEpochVariant.sol:24"
+          },
+          {
+            "label": "epochDuration",
+            "offset": 0,
+            "slot": "287",
+            "type": "t_uint256",
+            "contract": "IdleCDOEpochVariant",
+            "src": "contracts/IdleCDOEpochVariant.sol:26"
+          },
+          {
+            "label": "instantWithdrawDelay",
+            "offset": 0,
+            "slot": "288",
+            "type": "t_uint256",
+            "contract": "IdleCDOEpochVariant",
+            "src": "contracts/IdleCDOEpochVariant.sol:28"
+          },
+          {
+            "label": "expectedEpochInterest",
+            "offset": 0,
+            "slot": "289",
+            "type": "t_uint256",
+            "contract": "IdleCDOEpochVariant",
+            "src": "contracts/IdleCDOEpochVariant.sol:30"
+          },
+          {
+            "label": "epochEndDate",
+            "offset": 0,
+            "slot": "290",
+            "type": "t_uint256",
+            "contract": "IdleCDOEpochVariant",
+            "src": "contracts/IdleCDOEpochVariant.sol:32"
+          },
+          {
+            "label": "instantWithdrawDeadline",
+            "offset": 0,
+            "slot": "291",
+            "type": "t_uint256",
+            "contract": "IdleCDOEpochVariant",
+            "src": "contracts/IdleCDOEpochVariant.sol:34"
+          },
+          {
+            "label": "lastEpochApr",
+            "offset": 0,
+            "slot": "292",
+            "type": "t_uint256",
+            "contract": "IdleCDOEpochVariant",
+            "src": "contracts/IdleCDOEpochVariant.sol:36"
+          },
+          {
+            "label": "instantWithdrawAprDelta",
+            "offset": 0,
+            "slot": "293",
+            "type": "t_uint256",
+            "contract": "IdleCDOEpochVariant",
+            "src": "contracts/IdleCDOEpochVariant.sol:38"
+          },
+          {
+            "label": "pendingWithdrawFees",
+            "offset": 0,
+            "slot": "294",
+            "type": "t_uint256",
+            "contract": "IdleCDOEpochVariant",
+            "src": "contracts/IdleCDOEpochVariant.sol:40"
+          },
+          {
+            "label": "lastEpochInterest",
+            "offset": 0,
+            "slot": "295",
+            "type": "t_uint256",
+            "contract": "IdleCDOEpochVariant",
+            "src": "contracts/IdleCDOEpochVariant.sol:42"
+          },
+          {
+            "label": "allowInstantWithdraw",
+            "offset": 0,
+            "slot": "296",
+            "type": "t_bool",
+            "contract": "IdleCDOEpochVariant",
+            "src": "contracts/IdleCDOEpochVariant.sol:44"
+          },
+          {
+            "label": "disableInstantWithdraw",
+            "offset": 1,
+            "slot": "296",
+            "type": "t_bool",
+            "contract": "IdleCDOEpochVariant",
+            "src": "contracts/IdleCDOEpochVariant.sol:46"
+          },
+          {
+            "label": "defaulted",
+            "offset": 2,
+            "slot": "296",
+            "type": "t_bool",
+            "contract": "IdleCDOEpochVariant",
+            "src": "contracts/IdleCDOEpochVariant.sol:48"
+          },
+          {
+            "label": "keyring",
+            "offset": 3,
+            "slot": "296",
+            "type": "t_address",
+            "contract": "IdleCDOEpochVariant",
+            "src": "contracts/IdleCDOEpochVariant.sol:50"
+          },
+          {
+            "label": "keyringPolicyId",
+            "offset": 0,
+            "slot": "297",
+            "type": "t_uint256",
+            "contract": "IdleCDOEpochVariant",
+            "src": "contracts/IdleCDOEpochVariant.sol:52"
+          },
+          {
+            "label": "bufferPeriod",
+            "offset": 0,
+            "slot": "298",
+            "type": "t_uint256",
+            "contract": "IdleCDOEpochVariant",
+            "src": "contracts/IdleCDOEpochVariant.sol:54"
+          },
+          {
+            "label": "keyringAllowWithdraw",
+            "offset": 0,
+            "slot": "299",
+            "type": "t_bool",
+            "contract": "IdleCDOEpochVariant",
+            "src": "contracts/IdleCDOEpochVariant.sol:56"
+          },
+          {
+            "label": "interestForOverUnderPerformance",
+            "offset": 0,
+            "slot": "300",
+            "type": "t_int256",
+            "contract": "IdleCDOEpochVariant",
+            "src": "contracts/IdleCDOEpochVariant.sol:58"
+          },
+          {
+            "label": "isDepositDuringEpochDisabled",
+            "offset": 0,
+            "slot": "301",
+            "type": "t_bool",
+            "contract": "IdleCDOEpochVariant",
+            "src": "contracts/IdleCDOEpochVariant.sol:60"
+          },
+          {
+            "label": "isInterestMinted",
+            "offset": 1,
+            "slot": "301",
+            "type": "t_bool",
+            "contract": "IdleCDOEpochVariant",
+            "src": "contracts/IdleCDOEpochVariant.sol:62"
+          }
+        ],
+        "types": {
+          "t_address": {
+            "label": "address",
+            "numberOfBytes": "20"
+          },
+          "t_array(t_address)dyn_storage": {
+            "label": "address[]",
+            "numberOfBytes": "32"
+          },
+          "t_array(t_uint256)41_storage": {
+            "label": "uint256[41]",
+            "numberOfBytes": "1312"
+          },
+          "t_array(t_uint256)49_storage": {
+            "label": "uint256[49]",
+            "numberOfBytes": "1568"
+          },
+          "t_array(t_uint256)50_storage": {
+            "label": "uint256[50]",
+            "numberOfBytes": "1600"
+          },
+          "t_bool": {
+            "label": "bool",
+            "numberOfBytes": "1"
+          },
+          "t_bytes32": {
+            "label": "bytes32",
+            "numberOfBytes": "32"
+          },
+          "t_contract(IUniswapV2Router02)3139": {
+            "label": "contract IUniswapV2Router02",
+            "numberOfBytes": "20"
+          },
+          "t_int256": {
+            "label": "int256",
+            "numberOfBytes": "32"
+          },
+          "t_uint256": {
+            "label": "uint256",
+            "numberOfBytes": "32"
+          },
+          "t_uint8": {
+            "label": "uint8",
+            "numberOfBytes": "1"
+          }
+        },
+        "namespaces": {}
+      }
+    },
+    "d48866540f860a03ff6c23e32d581d19e73f03e2fea8d78b25313dba9d0bc51f": {
+      "address": "0x427Eb8f4d2d423DBA737C48bB79776204a84ad65",
+      "txHash": "0xc3a056da8b63365ce67b9f3f5a06e9f14fec4f91f8736777b56fd5fe76b5fee1",
+      "layout": {
+        "solcVersion": "0.8.10",
+        "storage": [
+          {
+            "label": "_initialized",
+            "offset": 0,
+            "slot": "0",
+            "type": "t_uint8",
+            "contract": "Initializable",
+            "src": "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol:63",
+            "retypedFrom": "bool"
+          },
+          {
+            "label": "_initializing",
+            "offset": 1,
+            "slot": "0",
+            "type": "t_bool",
+            "contract": "Initializable",
+            "src": "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol:68"
+          },
+          {
+            "label": "__gap",
+            "offset": 0,
+            "slot": "1",
+            "type": "t_array(t_uint256)50_storage",
+            "contract": "ContextUpgradeable",
+            "src": "@openzeppelin/contracts-upgradeable/utils/ContextUpgradeable.sol:40"
+          },
+          {
+            "label": "_owner",
+            "offset": 0,
+            "slot": "51",
+            "type": "t_address",
+            "contract": "OwnableUpgradeable",
+            "src": "@openzeppelin/contracts-upgradeable/access/OwnableUpgradeable.sol:22"
+          },
+          {
+            "label": "__gap",
+            "offset": 0,
+            "slot": "52",
+            "type": "t_array(t_uint256)49_storage",
+            "contract": "OwnableUpgradeable",
+            "src": "@openzeppelin/contracts-upgradeable/access/OwnableUpgradeable.sol:94"
+          },
+          {
+            "label": "_status",
+            "offset": 0,
+            "slot": "101",
+            "type": "t_uint256",
+            "contract": "ReentrancyGuardUpgradeable",
+            "src": "@openzeppelin/contracts-upgradeable/security/ReentrancyGuardUpgradeable.sol:38"
+          },
+          {
+            "label": "__gap",
+            "offset": 0,
+            "slot": "102",
+            "type": "t_array(t_uint256)49_storage",
+            "contract": "ReentrancyGuardUpgradeable",
+            "src": "@openzeppelin/contracts-upgradeable/security/ReentrancyGuardUpgradeable.sol:88"
+          },
+          {
+            "label": "underlyingToken",
+            "offset": 0,
+            "slot": "151",
+            "type": "t_contract(IERC20Detailed)27920",
+            "contract": "ProgrammableBorrower",
+            "src": "contracts/strategies/idle/ProgrammableBorrower.sol:37"
+          },
+          {
+            "label": "vault",
+            "offset": 0,
+            "slot": "152",
+            "type": "t_contract(IERC4626)28088",
+            "contract": "ProgrammableBorrower",
+            "src": "contracts/strategies/idle/ProgrammableBorrower.sol:39"
+          },
+          {
+            "label": "idleCDO",
+            "offset": 0,
+            "slot": "153",
+            "type": "t_address",
+            "contract": "ProgrammableBorrower",
+            "src": "contracts/strategies/idle/ProgrammableBorrower.sol:41"
+          },
+          {
+            "label": "borrower",
+            "offset": 0,
+            "slot": "154",
+            "type": "t_address",
+            "contract": "ProgrammableBorrower",
+            "src": "contracts/strategies/idle/ProgrammableBorrower.sol:43"
+          },
+          {
+            "label": "borrowerApr",
+            "offset": 0,
+            "slot": "155",
+            "type": "t_uint256",
+            "contract": "ProgrammableBorrower",
+            "src": "contracts/strategies/idle/ProgrammableBorrower.sol:46"
+          },
+          {
+            "label": "borrowerPrincipal",
+            "offset": 0,
+            "slot": "156",
+            "type": "t_uint256",
+            "contract": "ProgrammableBorrower",
+            "src": "contracts/strategies/idle/ProgrammableBorrower.sol:48"
+          },
+          {
+            "label": "borrowerInterestAccrued",
+            "offset": 0,
+            "slot": "157",
+            "type": "t_uint256",
+            "contract": "ProgrammableBorrower",
+            "src": "contracts/strategies/idle/ProgrammableBorrower.sol:52"
+          },
+          {
+            "label": "borrowerInterestDebt",
+            "offset": 0,
+            "slot": "158",
+            "type": "t_uint256",
+            "contract": "ProgrammableBorrower",
+            "src": "contracts/strategies/idle/ProgrammableBorrower.sol:56"
+          },
+          {
+            "label": "lastBorrowerAccrual",
+            "offset": 0,
+            "slot": "159",
+            "type": "t_uint256",
+            "contract": "ProgrammableBorrower",
+            "src": "contracts/strategies/idle/ProgrammableBorrower.sol:58"
+          },
+          {
+            "label": "epochStartVaultAssets",
+            "offset": 0,
+            "slot": "160",
+            "type": "t_uint256",
+            "contract": "ProgrammableBorrower",
+            "src": "contracts/strategies/idle/ProgrammableBorrower.sol:60"
+          },
+          {
+            "label": "epochDepositedToVault",
+            "offset": 0,
+            "slot": "161",
+            "type": "t_uint256",
+            "contract": "ProgrammableBorrower",
+            "src": "contracts/strategies/idle/ProgrammableBorrower.sol:62"
+          },
+          {
+            "label": "epochWithdrawnFromVault",
+            "offset": 0,
+            "slot": "162",
+            "type": "t_uint256",
+            "contract": "ProgrammableBorrower",
+            "src": "contracts/strategies/idle/ProgrammableBorrower.sol:64"
+          },
+          {
+            "label": "epochAccountingActive",
+            "offset": 0,
+            "slot": "163",
+            "type": "t_bool",
+            "contract": "ProgrammableBorrower",
+            "src": "contracts/strategies/idle/ProgrammableBorrower.sol:66"
+          },
+          {
+            "label": "epochPendingWithdraws",
+            "offset": 0,
+            "slot": "164",
+            "type": "t_uint256",
+            "contract": "ProgrammableBorrower",
+            "src": "contracts/strategies/idle/ProgrammableBorrower.sol:68"
+          },
+          {
+            "label": "manager",
+            "offset": 0,
+            "slot": "165",
+            "type": "t_address",
+            "contract": "ProgrammableBorrower",
+            "src": "contracts/strategies/idle/ProgrammableBorrower.sol:70"
+          },
+          {
+            "label": "bufferStartVaultAssets",
+            "offset": 0,
+            "slot": "166",
+            "type": "t_uint256",
+            "contract": "ProgrammableBorrower",
+            "src": "contracts/strategies/idle/ProgrammableBorrower.sol:72"
+          },
+          {
+            "label": "bufferedVaultDelta",
+            "offset": 0,
+            "slot": "167",
+            "type": "t_int256",
+            "contract": "ProgrammableBorrower",
+            "src": "contracts/strategies/idle/ProgrammableBorrower.sol:75"
+          },
+          {
+            "label": "authorizedExecutors",
+            "offset": 0,
+            "slot": "168",
+            "type": "t_mapping(t_address,t_bool)",
+            "contract": "ProgrammableBorrower",
+            "src": "contracts/strategies/idle/ProgrammableBorrower.sol:77"
+          },
+          {
+            "label": "bufferInterest",
+            "offset": 0,
+            "slot": "169",
+            "type": "t_uint256",
+            "contract": "ProgrammableBorrower",
+            "src": "contracts/strategies/idle/ProgrammableBorrower.sol:81"
+          }
+        ],
+        "types": {
+          "t_address": {
+            "label": "address",
+            "numberOfBytes": "20"
+          },
+          "t_array(t_uint256)49_storage": {
+            "label": "uint256[49]",
+            "numberOfBytes": "1568"
+          },
+          "t_array(t_uint256)50_storage": {
+            "label": "uint256[50]",
+            "numberOfBytes": "1600"
+          },
+          "t_bool": {
+            "label": "bool",
+            "numberOfBytes": "1"
+          },
+          "t_contract(IERC20Detailed)27920": {
+            "label": "contract IERC20Detailed",
+            "numberOfBytes": "20"
+          },
+          "t_contract(IERC4626)28088": {
+            "label": "contract IERC4626",
+            "numberOfBytes": "20"
+          },
+          "t_int256": {
+            "label": "int256",
+            "numberOfBytes": "32"
+          },
+          "t_mapping(t_address,t_bool)": {
+            "label": "mapping(address => bool)",
+            "numberOfBytes": "32"
+          },
+          "t_uint256": {
+            "label": "uint256",
+            "numberOfBytes": "32"
+          },
+          "t_uint8": {
+            "label": "uint8",
+            "numberOfBytes": "1"
+          }
+        },
+        "namespaces": {}
+      }
+    },
+    "9e9f7e9ae33799026b4ad3d9fda56647db6e4daa07d751dceac2ba31f6300ca6": {
+      "address": "0x8C1B4A409098b5326E3103458bdFE23eEEB1Aa5F",
+      "txHash": "0x11dc25b28fe6b079fa7ca2022d50e2266fcdff96047645196822c382c40e4ed8",
+      "layout": {
+        "solcVersion": "0.8.10",
+        "storage": [
+          {
+            "label": "_initialized",
+            "offset": 0,
+            "slot": "0",
+            "type": "t_uint8",
+            "contract": "Initializable",
+            "src": "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol:63",
+            "retypedFrom": "bool"
+          },
+          {
+            "label": "_initializing",
+            "offset": 1,
+            "slot": "0",
+            "type": "t_bool",
+            "contract": "Initializable",
+            "src": "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol:68"
+          },
+          {
+            "label": "__gap",
+            "offset": 0,
+            "slot": "1",
+            "type": "t_array(t_uint256)50_storage",
+            "contract": "ContextUpgradeable",
+            "src": "@openzeppelin/contracts-upgradeable/utils/ContextUpgradeable.sol:40"
+          },
+          {
+            "label": "_owner",
+            "offset": 0,
+            "slot": "51",
+            "type": "t_address",
+            "contract": "OwnableUpgradeable",
+            "src": "@openzeppelin/contracts-upgradeable/access/OwnableUpgradeable.sol:22"
+          },
+          {
+            "label": "__gap",
+            "offset": 0,
+            "slot": "52",
+            "type": "t_array(t_uint256)49_storage",
+            "contract": "OwnableUpgradeable",
+            "src": "@openzeppelin/contracts-upgradeable/access/OwnableUpgradeable.sol:94"
+          },
+          {
+            "label": "_status",
+            "offset": 0,
+            "slot": "101",
+            "type": "t_uint256",
+            "contract": "ReentrancyGuardUpgradeable",
+            "src": "@openzeppelin/contracts-upgradeable/security/ReentrancyGuardUpgradeable.sol:38"
+          },
+          {
+            "label": "__gap",
+            "offset": 0,
+            "slot": "102",
+            "type": "t_array(t_uint256)49_storage",
+            "contract": "ReentrancyGuardUpgradeable",
+            "src": "@openzeppelin/contracts-upgradeable/security/ReentrancyGuardUpgradeable.sol:88"
+          },
+          {
+            "label": "idleCDOEpoch",
+            "offset": 0,
+            "slot": "151",
+            "type": "t_address",
+            "contract": "IdleCDOEpochQueue",
+            "src": "contracts/IdleCDOEpochQueue.sol:26"
+          },
+          {
+            "label": "strategy",
+            "offset": 0,
+            "slot": "152",
+            "type": "t_address",
+            "contract": "IdleCDOEpochQueue",
+            "src": "contracts/IdleCDOEpochQueue.sol:28"
+          },
+          {
+            "label": "underlying",
+            "offset": 0,
+            "slot": "153",
+            "type": "t_address",
+            "contract": "IdleCDOEpochQueue",
+            "src": "contracts/IdleCDOEpochQueue.sol:30"
+          },
+          {
+            "label": "tranche",
+            "offset": 0,
+            "slot": "154",
+            "type": "t_address",
+            "contract": "IdleCDOEpochQueue",
+            "src": "contracts/IdleCDOEpochQueue.sol:32"
+          },
+          {
+            "label": "userDepositsEpochs",
+            "offset": 0,
+            "slot": "155",
+            "type": "t_mapping(t_address,t_mapping(t_uint256,t_uint256))",
+            "contract": "IdleCDOEpochQueue",
+            "src": "contracts/IdleCDOEpochQueue.sol:34"
+          },
+          {
+            "label": "epochPrice",
+            "offset": 0,
+            "slot": "156",
+            "type": "t_mapping(t_uint256,t_uint256)",
+            "contract": "IdleCDOEpochQueue",
+            "src": "contracts/IdleCDOEpochQueue.sol:36"
+          },
+          {
+            "label": "epochPendingDeposits",
+            "offset": 0,
+            "slot": "157",
+            "type": "t_mapping(t_uint256,t_uint256)",
+            "contract": "IdleCDOEpochQueue",
+            "src": "contracts/IdleCDOEpochQueue.sol:39"
+          },
+          {
+            "label": "userWithdrawalsEpochs",
+            "offset": 0,
+            "slot": "158",
+            "type": "t_mapping(t_address,t_mapping(t_uint256,t_uint256))",
+            "contract": "IdleCDOEpochQueue",
+            "src": "contracts/IdleCDOEpochQueue.sol:41"
+          },
+          {
+            "label": "epochPendingWithdrawals",
+            "offset": 0,
+            "slot": "159",
+            "type": "t_mapping(t_uint256,t_uint256)",
+            "contract": "IdleCDOEpochQueue",
+            "src": "contracts/IdleCDOEpochQueue.sol:43"
+          },
+          {
+            "label": "epochPendingClaims",
+            "offset": 0,
+            "slot": "160",
+            "type": "t_mapping(t_uint256,t_uint256)",
+            "contract": "IdleCDOEpochQueue",
+            "src": "contracts/IdleCDOEpochQueue.sol:45"
+          },
+          {
+            "label": "epochWithdrawPrice",
+            "offset": 0,
+            "slot": "161",
+            "type": "t_mapping(t_uint256,t_uint256)",
+            "contract": "IdleCDOEpochQueue",
+            "src": "contracts/IdleCDOEpochQueue.sol:47"
+          },
+          {
+            "label": "isEpochInstant",
+            "offset": 0,
+            "slot": "162",
+            "type": "t_mapping(t_uint256,t_bool)",
+            "contract": "IdleCDOEpochQueue",
+            "src": "contracts/IdleCDOEpochQueue.sol:49"
+          },
+          {
+            "label": "pendingClaims",
+            "offset": 0,
+            "slot": "163",
+            "type": "t_bool",
+            "contract": "IdleCDOEpochQueue",
+            "src": "contracts/IdleCDOEpochQueue.sol:51"
+          },
+          {
+            "label": "epochPrefundedDeposits",
+            "offset": 0,
+            "slot": "164",
+            "type": "t_mapping(t_uint256,t_uint256)",
+            "contract": "IdleCDOEpochQueue",
+            "src": "contracts/IdleCDOEpochQueue.sol:55"
+          },
+          {
+            "label": "prefundedDepositWindow",
+            "offset": 0,
+            "slot": "165",
+            "type": "t_uint256",
+            "contract": "IdleCDOEpochQueue",
+            "src": "contracts/IdleCDOEpochQueue.sol:57"
+          },
+          {
+            "label": "isEpochWithdrawZero",
+            "offset": 0,
+            "slot": "166",
+            "type": "t_mapping(t_uint256,t_bool)",
+            "contract": "IdleCDOEpochQueue",
+            "src": "contracts/IdleCDOEpochQueue.sol:60"
+          }
+        ],
+        "types": {
+          "t_address": {
+            "label": "address",
+            "numberOfBytes": "20"
+          },
+          "t_array(t_uint256)49_storage": {
+            "label": "uint256[49]",
+            "numberOfBytes": "1568"
+          },
+          "t_array(t_uint256)50_storage": {
+            "label": "uint256[50]",
+            "numberOfBytes": "1600"
+          },
+          "t_bool": {
+            "label": "bool",
+            "numberOfBytes": "1"
+          },
+          "t_mapping(t_address,t_mapping(t_uint256,t_uint256))": {
+            "label": "mapping(address => mapping(uint256 => uint256))",
+            "numberOfBytes": "32"
+          },
+          "t_mapping(t_uint256,t_bool)": {
+            "label": "mapping(uint256 => bool)",
+            "numberOfBytes": "32"
+          },
+          "t_mapping(t_uint256,t_uint256)": {
+            "label": "mapping(uint256 => uint256)",
+            "numberOfBytes": "32"
           },
           "t_uint256": {
             "label": "uint256",
