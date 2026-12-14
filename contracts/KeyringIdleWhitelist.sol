@@ -60,6 +60,11 @@ contract KeyringIdleWhitelist {
    */
   event AdminChange(address indexed oldAdmin, address indexed newAdmin);
 
+  /// @notice Emitted when the sanctions oracle address is updated.
+  /// @param oldOracle The previous oracle address.
+  /// @param newOracle The new oracle address.
+  event SanctionsOracleChange(address indexed oldOracle, address indexed newOracle);
+
   address private constant MAINNET_REDSTONE_SANCTIONS_ORACLE = 0x574Ad490fE8087B580DB227a8Ca7EfB7C19Dc8C4;
 
   /* STATE VARIABLES */
@@ -76,8 +81,8 @@ contract KeyringIdleWhitelist {
   /// @notice Tracks entities denied by the local admin.
   mapping(address => bool) public blacklist;
 
-  /// @notice RedStone registry on Ethereum mainnet. The zero address disables screening on other chains.
-  address public immutable sanctionsOracle;
+  /// @notice The current sanctions oracle. The zero address disables screening.
+  address public sanctionsOracle;
 
   /* CONSTRUCTOR */
 
@@ -105,6 +110,18 @@ contract KeyringIdleWhitelist {
     return !blacklist[entity] &&
       (sanctionsOracle == address(0) || !RedStoneSanctionsOracle(sanctionsOracle).isSanctioned(entity)) &&
       (whitelist[entity] || Keyring(keyring).checkCredential(policyId, entity));
+  }
+
+  /**
+   * @notice Updates the sanctions oracle on this chain.
+   * @param newOracle A contract that implements isSanctioned(address), or zero to disable screening.
+   * @dev Only callable by the current admin.
+   */
+  function setSanctionsOracle(address newOracle) external {
+    if (msg.sender != admin) revert NotAdmin(msg.sender);
+    address oldOracle = sanctionsOracle;
+    sanctionsOracle = newOracle;
+    emit SanctionsOracleChange(oldOracle, newOracle);
   }
 
   /**
