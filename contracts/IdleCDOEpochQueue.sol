@@ -241,7 +241,7 @@ contract IdleCDOEpochQueue is Initializable, OwnableUpgradeable, ReentrancyGuard
       _trancheMinted = _cdo.depositBB(_pending);
     }
     // save current implied tranche price for this epoch based on underlyings deposited and tranche tokens minted
-    epochPrice[_epoch] = _pending * ONE_TRANCHE / _trancheMinted;
+    epochPrice[_epoch] = (_pending * ONE_TRANCHE - 1) / _trancheMinted + 1;
     epochPendingDeposits[_epoch] = 0;
   }
 
@@ -267,7 +267,7 @@ contract IdleCDOEpochQueue is Initializable, OwnableUpgradeable, ReentrancyGuard
     // Save epoch price for the prefunded deposits based on underlyings deposited and tranche tokens minted
     // In case of very small prefunded deposits, it's possible that the tranche minting results in 0 shares due to rounding.
     // This should not block epoch finalization, as the borrower already has the funds and the epoch can be priced at the current virtual price.
-    epochPrice[_epoch] = _prefundedMinted == 0 ? _cdo.virtualPrice(tranche) : _prefunded * ONE_TRANCHE / _prefundedMinted;
+    epochPrice[_epoch] = _prefundedMinted == 0 ? _cdo.virtualPrice(tranche) : (_prefunded * ONE_TRANCHE - 1) / _prefundedMinted + 1;
     epochPrefundedDeposits[_epoch] = 0;
   }
 

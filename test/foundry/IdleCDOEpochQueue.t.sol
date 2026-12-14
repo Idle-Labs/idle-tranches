@@ -161,7 +161,8 @@ contract TestIdleCDOEpochQueue is Test {
     vm.prank(address(1));
     queue.processDeposits();
 
-    // process deposits
+    // The CDO mints from the exact NAV ratio before the queue sets its own price.
+    uint256 trancheTokensMinted = amount * 10 * tranche.totalSupply() / cdoEpoch.lastNAVAA();
     vm.prank(manager);
     queue.processDeposits();
 
@@ -169,10 +170,11 @@ contract TestIdleCDOEpochQueue is Test {
     assertEq(underlying.balanceOf(address(strategy)) - balStrategyPre, 10 * amount, 'underlying balance of cdoEpoch contract is wrong');
     assertEq(queue.epochPendingDeposits(1), 0, 'pending deposits is wrong');
 
-    uint256 tranchePrice = cdoEpoch.virtualPrice(address(tranche));
-    uint256 trancheTokensMinted = amount * 10 * ONE_TRANCHE / tranchePrice;
-    assertEq(tranche.balanceOf(address(queue)), trancheTokensMinted, 'tranche balance of user is wrong');
-    assertEq(queue.epochPrice(strategy.epochNumber()), tranchePrice, 'epoch price is wrong');
+    assertEq(tranche.balanceOf(address(queue)), trancheTokensMinted, 'queue tranche balance is wrong');
+    // The smallest price that covers all claims is the ceiling of the implied batch price.
+    uint256 depositPrice = queue.epochPrice(strategy.epochNumber());
+    assertGe(depositPrice * trancheTokensMinted, amount * 10 * ONE_TRANCHE);
+    assertLt((depositPrice - 1) * trancheTokensMinted, amount * 10 * ONE_TRANCHE);
   }
 
   function testProcessPrefundedDepositsToBorrower() external {
@@ -223,11 +225,9 @@ contract TestIdleCDOEpochQueue is Test {
 
     uint256 epochPrice = queue.epochPrice(requestEpoch);
     assertApproxEqAbs(epochPrice, cdoEpoch.virtualPrice(address(tranche)), 1, 'epoch price is wrong');
-    assertEq(
-      tranche.balanceOf(address(queue)),
-      amount1 * ONE_TRANCHE / epochPrice,
-      'queue tranche balance is wrong after processing'
-    );
+    uint256 minted = tranche.balanceOf(address(queue));
+    assertGe(epochPrice * minted, amount1 * ONE_TRANCHE);
+    assertLt((epochPrice - 1) * minted, amount1 * ONE_TRANCHE);
 
     uint256 user1BalPre = tranche.balanceOf(user1);
     vm.prank(user1);
@@ -461,13 +461,14 @@ contract TestIdleCDOEpochQueue is Test {
     // stopEpoch
     _stopCurrentEpoch();
 
-    // vPrice is == to epochPrice[epochNumber]
-    uint256 vPrice = cdoEpoch.virtualPrice(address(tranche));
     uint256 epochNumber = strategy.epochNumber();
 
     // process deposits
     vm.prank(queue.owner());
     queue.processDeposits();
+
+    // Claims use the batch's rounded-up price, which can differ from virtualPrice.
+    uint256 vPrice = queue.epochPrice(epochNumber);
 
     // claim deposit request with user0 who had no deposit requests
     address user0 = makeAddr('user0');
@@ -1512,7 +1513,7 @@ contract TestIdleCDOEpochQueue is Test {
   }
 
   function _stopCurrentEpochPrefunded() internal {
-    uint256 interest = 1000 * 1e6;
+    uint256 interest = 1001e6; // A rounded-down price would promise more AA than the queue received.
     uint256 pendingWithdraw = strategy.pendingWithdraws();
     address borrower = strategy.borrower();
     uint256 toRepay = interest + pendingWithdraw;

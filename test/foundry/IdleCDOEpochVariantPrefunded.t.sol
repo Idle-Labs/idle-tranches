@@ -135,11 +135,9 @@ contract TestIdleCDOEpochVariantPrefunded is Test {
     assertEq(queue.epochPrefundedDeposits(requestEpoch), 0, "prefunded deposits not reset");
     uint256 epochPrice = queue.epochPrice(requestEpoch);
     assertTrue(epochPrice != 0, "epoch price not set");
-    assertEq(
-      tranche.balanceOf(address(queue)),
-      amount1 * ONE_TRANCHE / epochPrice,
-      "queue tranche balance is wrong"
-    );
+    uint256 minted = tranche.balanceOf(address(queue));
+    assertGe(epochPrice * minted, amount1 * ONE_TRANCHE);
+    assertLt((epochPrice - 1) * minted, amount1 * ONE_TRANCHE);
 
     uint256 user1BalPre = tranche.balanceOf(user1);
     vm.prank(user1);
@@ -402,7 +400,10 @@ contract TestIdleCDOEpochVariantPrefunded is Test {
 
     vm.prank(user);
     queue.claimDepositRequest(requestEpoch);
-    assertEq(tranche.balanceOf(user), queueShares, "user did not receive the post-loss prefunded shares");
+    // The rounded-up price can leave residual shares in the queue.
+    uint256 claimed = amount * ONE_TRANCHE / queue.epochPrice(requestEpoch);
+    assertEq(tranche.balanceOf(user), claimed, "wrong post-loss prefunded claim");
+    assertEq(tranche.balanceOf(address(queue)), queueShares - claimed, "wrong post-loss remainder");
   }
 
   /// @notice Prefunded principal and aggregate active interest share the hard-default recovery ratio.
