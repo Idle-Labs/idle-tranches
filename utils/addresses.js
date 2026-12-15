@@ -174,8 +174,10 @@ const mainnetContracts = {
   sealSafeHarbor: '0xeca050F53ee4eCBc039DD07CB4FB785641521707',
   cdoImplWriteOff: '0x6De6ea8659C8cEa1f2aaf29758E40Ff4C8a1A53F',
   strategyImplWriteOff: '0xc499925d7991FF8204967Ac58455293f2Db3855A',
-  oldImpliedPriceOracle: '0xB05CfF1491e9670b4a04ea6BfFb3B2ede4f4C477',
-  impliedPriceOracle: '0x1745C027ab3082c3b1019DB69aF295f095500663'
+  oldImpliedPriceOracle: '0xB05CfF1491e9670b4a04ea6BfFb3B2ede4f4C477', // Legacy Bastion
+  prePR112ImpliedPriceOracle: '0x1745C027ab3082c3b1019DB69aF295f095500663',
+  // Use only after the CDO exposes openingUnclaimedFees() and pendingManagementFees().
+  impliedPriceOracle: '0x4Ea114c05abdBfD5DaB16A4dcf30EFaEa2916468'
 }
 
 // Polygon
