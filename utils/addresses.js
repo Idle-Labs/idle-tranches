@@ -1074,8 +1074,9 @@ const CDOs = {
     writeOff: '0xf3d8671e662c000AD03d860398932F0644611BDc',
     orchestrator: '0x052e51568351eFfa9EA90DF6FE648446f006323b',
 
-    // Morpho info:
-    morphoOracle: '0x52eA2C12734B5bB61e1edf52Bb0f01D9206493Fc',
+    // Morpho oracle for new markets (no discount).
+    morphoOracle: '0xFA8084Ebe5b35fE1E904457D64d6e57AEd6427Ff',
+    // This existing market still uses 0x52eA2C12734B5bB61e1edf52Bb0f01D9206493Fc.
     morphoMarketId: '0xfc12e6c22618e8dedee4935f13d553271576505bb779667b86f983a90f064e99'
   },
   // creditfalconxwbtc: {
@@ -1849,10 +1850,9 @@ const baseCDOs = {
     writeOff: '0x2325e6A5DBDD0a7caCe251f63D5B5fC881a17a1a',
     orchestrator: '0x77F0B2d4A916Bf0aaD0336A8B206B7E7E6f51293',
 
-    // morpho
-    morphoOracle: '0xd3efd95dfec364e954435ac6e71d831407eb242b',
-    // morpho discounted oracle
-    morphoDiscountedOracle: '0xC4A8e81366d800DDB92F4EC58b8C38EF9eb4f864'
+    // Morpho oracles for new markets.
+    morphoOracle: '0x479a2d181b9D4FBF6363Ec4Ff8B5Eb12F2F0CCaf', // No discount
+    morphoDiscountedOracle: '0x777152c613E7485e5e9B481cAAE0584EaCB4b779' // 3% discount
   },
 };
 
