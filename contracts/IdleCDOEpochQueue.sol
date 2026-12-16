@@ -59,6 +59,9 @@ contract IdleCDOEpochQueue is Initializable, OwnableUpgradeable, ReentrancyGuard
   /// @dev Distinguishes a realized zero-value claim from the zero "not processed" price sentinel.
   mapping(uint256 => bool) public isEpochWithdrawZero;
 
+  /// @notice Emitted when a lender transfers a queued withdrawal, measured in tranche tokens.
+  event WithdrawClaimTransferred(uint256 indexed epoch, address indexed from, address indexed to, uint256 amount);
+
   /// @notice initialize the implementation contract to avoid malicious initialization
   /// @custom:oz-upgrades-unsafe-allow constructor
   constructor() {
@@ -386,6 +389,22 @@ contract IdleCDOEpochQueue is Initializable, OwnableUpgradeable, ReentrancyGuard
     userDepositsEpochs[msg.sender][_epoch] = 0;
     // transfer tranche tokens to user based on the price of that epoch
     IERC20Detailed(tranche).safeTransfer(msg.sender, amount * ONE_TRANCHE / epochPrice[_epoch]);
+  }
+
+  /// @notice Transfer the caller's entire withdrawal for one queue epoch to another eligible wallet.
+  /// @dev Before processing, the recipient can cancel for tranche tokens. After processing, they hold the claim.
+  /// @param _epoch Queue epoch to which the withdrawal request was assigned.
+  /// @param _to Wallet receiving the withdrawal.
+  function transferWithdrawClaim(uint256 _epoch, address _to) external {
+    uint256 amount = userWithdrawalsEpochs[msg.sender][_epoch];
+    _checkNotAllowed(amount == 0 || isEpochWithdrawZero[_epoch]);
+    _checkNotAllowed(_to == address(0) || _to == address(this) || _to == msg.sender);
+    IdleCDOEpochVariant _cdo = IdleCDOEpochVariant(idleCDOEpoch);
+    _checkNotAllowed(!_cdo.isWalletAllowed(msg.sender) || !_cdo.isWalletAllowed(_to));
+
+    userWithdrawalsEpochs[msg.sender][_epoch] = 0;
+    userWithdrawalsEpochs[_to][_epoch] += amount;
+    emit WithdrawClaimTransferred(_epoch, msg.sender, _to, amount);
   }
 
   /// @notice claim withdraw request
